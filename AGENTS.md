@@ -131,6 +131,10 @@ exist with acceptance criteria.
   --cov=owa_piggy --cov-branch --cov-report=` then `.venv/bin/python -m
   coverage report --fail-under=100 --include=owa_piggy/oauth.py,owa_piggy/config.py,owa_piggy/cache.py,owa_piggy/token_flow.py,owa_piggy/jwt.py`.
   Before tagging a release, also check `gh run list --workflow ci.yml --limit 1` is green.
+- CI's quality job passes too (not covered by the above): `.venv/bin/python -m ruff check
+  owa_piggy tests`, `.venv/bin/python -m ruff format --check owa_piggy tests` and
+  `.venv/bin/python -m mypy owa_piggy`. v1.7.0 shipped storage-state with lint and type
+  errors because this gate did not list them.
 - If you touched token logic: `owa-piggy decode` and `owa-piggy status`
   still produce sane output against a real configured profile. If
   you cannot run against a real token, say so explicitly rather than
