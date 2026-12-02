@@ -133,6 +133,37 @@ def test_capture_teardown_and_export(monkeypatch, tmp_path):
     terminate.assert_called_once_with(proc)
 
 
+def test_slow_renderer_reply_keeps_polling(monkeypatch, tmp_path):
+    monkeypatch.setattr(ss.config, "profile_is_disabled", lambda alias: False)
+    monkeypatch.setattr(ss.config, "load_config", lambda path: ({}, True))
+    monkeypatch.setattr(ss.config, "profile_edge_dir", lambda alias: tmp_path)
+    monkeypatch.setattr(ss.capture, "find_free_port", lambda: 1234)
+    monkeypatch.setattr(ss.capture, "launch_edge", lambda *args, **kwargs: object())
+    replies = iter([TimeoutError("no reply to Runtime.evaluate within 5s"), None, None])
+    session = Mock()
+
+    def call(method, *args, **kwargs):
+        if method == "Runtime.evaluate":
+            reply = next(replies)
+            if reply is not None:
+                raise reply
+            page = {"url": "https://contoso.example/", "ready": "complete"}
+            return {"result": {"value": json.dumps(page)}}
+        if method == "Network.getAllCookies":
+            return {"cookies": [cookie("contoso.example")]}
+        return {}
+
+    session.call.side_effect = call
+    monkeypatch.setattr(ss.capture, "_open_session", lambda port: session)
+    monkeypatch.setattr(ss.capture, "_pin_before_exit", Mock())
+    monkeypatch.setattr(ss.capture, "_terminate", Mock())
+    clock = iter(range(1000))
+    monkeypatch.setattr(ss.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(ss.time, "sleep", lambda _: None)
+    result = ss.storage_state("work", ["https://contoso.example/"])
+    assert len(result["cookies"]) == 1
+
+
 @pytest.mark.parametrize(("env", "expected"), [(None, "profile-agent"), ("env-agent", "env-agent")])
 def test_user_agent_precedence(monkeypatch, tmp_path, env, expected):
     monkeypatch.setattr(ss.config, "profile_is_disabled", lambda alias: False)

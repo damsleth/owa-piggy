@@ -114,7 +114,9 @@ def storage_state(alias: str, urls: list[str]) -> dict:
                         and "/authorize" not in current.path.lower()
                         and state.get("ready") == "complete"
                     )
-                except CdpError:
+                # A busy renderer (a heavy page still loading) can miss the 5 s reply
+                # window: not ready yet, poll on.
+                except (CdpError, TimeoutError):
                     good = False
                 now = time.monotonic()
                 if good:
