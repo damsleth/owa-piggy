@@ -8,15 +8,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 Releases before v0.12.0 are recorded only in the annotated git tags
 (`git tag -n99`).
 
-## [Unreleased]
+## [1.7.0] - 2026-12-02
 
 ### Changed
 
-- Sidecars default to stable Edge again; Edge Dev is available via
-  `OWA_EDGE_PATH`. AAD rejects a sidecar session created in another channel
-  (AADSTS50058), so after switching run `owa-piggy reseed --profile <alias>
-  --visual` once per affected profile. On macOS a Dock click during a hidden
-  stable capture may reopen into that invisible instance; wait for it to finish.
 - `reseed --all` reseeds every profile at once, one child process each,
   instead of one after another. The hourly `reseed --scheduled` agent
   stays sequential. Output lines are
@@ -24,8 +19,13 @@ Releases before v0.12.0 are recorded only in the annotated git tags
 
 ### Added
 
-- Add `storage-state` to export sidecar cookies for Playwright browser tests.
-
+- `owa-piggy storage-state --profile <alias> --url <https-url> [--url ...]`
+  turns a profile's Edge sidecar sign-in into Playwright `storageState` JSON
+  on stdout, so browser tests can reuse it without MFA. It visits each URL
+  headless under the sidecar lock and prints only the cookies those URLs
+  would get plus the Microsoft sign-in cookies. A URL that ends on a sign-in
+  page fails with the `reseed --visual` hint. The output is a live session:
+  treat it like a token (see SECURITY.md).
 - `owa-piggy creds --op-item <1Password item>` stores a profile's password
   and TOTP seed (0600, next to the refresh token). With them, an unattended
   reseed whose sidecar session has died signs back in on its own - password,
@@ -36,7 +36,12 @@ Releases before v0.12.0 are recorded only in the annotated git tags
   capture profile whose session needs MFA or a passkey. `reseed --all
   --visual` opens one window per profile, all at once.
 - `OWA_EDGE_PATH` (env or `profiles.conf`) picks the Edge binary the
-  sidecars run, e.g. another Edge channel.
+  sidecars run, e.g. Edge Dev; stable Edge stays the default. AAD rejects a
+  sidecar session created in another channel (AADSTS50058), so run
+  `owa-piggy reseed --profile <alias> --visual` once after switching. On
+  macOS, a Dock click while a hidden stable-Edge capture runs can reopen
+  into that invisible instance; wait for the capture to finish.
+- `mscloud` audience for MS Cloud / Windows 365.
 
 ### Fixed
 
