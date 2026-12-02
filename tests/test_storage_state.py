@@ -4,38 +4,68 @@ from unittest.mock import Mock
 
 import pytest
 
-from owa_piggy import cli, storage_state as ss
+from owa_piggy import cli
+from owa_piggy import storage_state as ss
 
 
 def cookie(domain, **extra):
-    return {"name": "fake", "value": "fake-value", "domain": domain, "path": "/",
-            "expires": 12345, "httpOnly": True, "secure": True, **extra}
+    return {
+        "name": "fake",
+        "value": "fake-value",
+        "domain": domain,
+        "path": "/",
+        "expires": 12345,
+        "httpOnly": True,
+        "secure": True,
+        **extra,
+    }
 
 
 def test_filter_and_mapping():
-    cookies = [cookie("contoso.sharepoint.com", session=True),
-               cookie(".SHAREPOINT.COM", sameSite="None"),
-               cookie(".login.microsoftonline.com", sameSite="Strict"),
-               cookie("login.microsoftonline.com", sameSite="Lax"),
-               cookie("fabrikam.sharepoint.com"), cookie("sharepoint.com"),
-               cookie("login.microsoftonline.com.evil.example")]
+    cookies = [
+        cookie("contoso.sharepoint.com", session=True),
+        cookie(".SHAREPOINT.COM", sameSite="None"),
+        cookie(".login.microsoftonline.com", sameSite="Strict"),
+        cookie("login.microsoftonline.com", sameSite="Lax"),
+        cookie("fabrikam.sharepoint.com"),
+        cookie("sharepoint.com"),
+        cookie("login.microsoftonline.com.evil.example"),
+    ]
     result = ss.playwright_cookies(cookies, {"Contoso.SharePoint.Com"})
     assert [c["domain"] for c in result] == [c["domain"] for c in cookies[:4]]
     assert [c["sameSite"] for c in result] == ["Lax", "None", "Strict", "Lax"]
     assert result[0]["expires"] == -1
     assert result[1]["expires"] == 12345
-    assert set(result[0]) == {"name", "value", "domain", "path", "expires", "httpOnly", "secure", "sameSite"}
+    assert set(result[0]) == {
+        "name",
+        "value",
+        "domain",
+        "path",
+        "expires",
+        "httpOnly",
+        "secure",
+        "sameSite",
+    }
+
 
 def test_login_exception_does_not_include_parent_domains():
-    cookies = [cookie(".microsoftonline.com"), cookie(".com"),
-               cookie(".LOGIN.MICROSOFTONLINE.COM")]
+    cookies = [cookie(".microsoftonline.com"), cookie(".com"), cookie(".LOGIN.MICROSOFTONLINE.COM")]
     assert [c["domain"] for c in ss.playwright_cookies(cookies, {"app.example.org"})] == [
         ".LOGIN.MICROSOFTONLINE.COM"
     ]
 
 
-
-@pytest.mark.parametrize("url", ["http://contoso.example", "/relative", "https://", "https://user:pass@contoso.example", "https://contoso.example:99999", "https://bad host/"])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://contoso.example",
+        "/relative",
+        "https://",
+        "https://user:pass@contoso.example",
+        "https://contoso.example:99999",
+        "https://bad host/",
+    ],
+)
 def test_bad_url(url):
     with pytest.raises(argparse.ArgumentTypeError):
         ss.https_url(url)
@@ -56,7 +86,8 @@ def test_cli_parsing_and_dispatch(monkeypatch, capsys):
     monkeypatch.setattr(cli, "offer_companions", lambda **kwargs: None)
     monkeypatch.setattr(cli, "_resolve_and_activate", lambda args: ("work", 0))
     monkeypatch.setattr(ss, "storage_state", lambda alias, urls: {"cookies": [], "origins": []})
-    assert cli._dispatch(["storage-state", "--profile", "work", "--url", "https://example.com"]) == 0
+    argv = ["storage-state", "--profile", "work", "--url", "https://example.com"]
+    assert cli._dispatch(argv) == 0
     assert json.loads(capsys.readouterr().out) == {"cookies": [], "origins": []}
 
 
@@ -77,12 +108,15 @@ def test_capture_teardown_and_export(monkeypatch, tmp_path):
     proc = object()
     monkeypatch.setattr(ss.capture, "launch_edge", lambda *args, **kwargs: proc)
     session = Mock()
+
     def call(method, *args, **kwargs):
         if method == "Runtime.evaluate":
-            return {"result": {"value": json.dumps({"url": "https://contoso.example/", "ready": "complete"})}}
+            page = {"url": "https://contoso.example/", "ready": "complete"}
+            return {"result": {"value": json.dumps(page)}}
         if method == "Network.getAllCookies":
             return {"cookies": [cookie("contoso.example"), cookie("other.example")]}
         return {}
+
     session.call.side_effect = call
     monkeypatch.setattr(ss.capture, "_open_session", lambda port: session)
     pin = Mock()
@@ -103,7 +137,9 @@ def test_capture_teardown_and_export(monkeypatch, tmp_path):
 def test_user_agent_precedence(monkeypatch, tmp_path, env, expected):
     monkeypatch.setattr(ss.config, "profile_is_disabled", lambda alias: False)
     monkeypatch.setattr(ss.config, "profile_edge_dir", lambda alias: tmp_path)
-    monkeypatch.setattr(ss.config, "load_config", lambda path: ({"OWA_USER_AGENT": "profile-agent"}, True))
+    monkeypatch.setattr(
+        ss.config, "load_config", lambda path: ({"OWA_USER_AGENT": "profile-agent"}, True)
+    )
     if env is None:
         monkeypatch.delenv("OWA_USER_AGENT", raising=False)
     else:
@@ -115,12 +151,15 @@ def test_user_agent_precedence(monkeypatch, tmp_path, env, expected):
     assert launch.call_args.kwargs["user_agent"] == expected
 
 
-@pytest.mark.parametrize("url", [
-    "https://login.microsoftonline.com/common/login",
-    "https://login.microsoft.com/",
-    "https://login.live.com/",
-    "https://contoso.example/oauth2/v2.0/authorize",
-])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://login.microsoftonline.com/common/login",
+        "https://login.microsoft.com/",
+        "https://login.live.com/",
+        "https://contoso.example/oauth2/v2.0/authorize",
+    ],
+)
 def test_login_page_is_not_success(monkeypatch, tmp_path, capsys, url):
     monkeypatch.setattr(cli, "offer_companions", lambda **kwargs: None)
     monkeypatch.setattr(cli, "_resolve_and_activate", lambda args: ("work", 0))
@@ -133,7 +172,8 @@ def test_login_page_is_not_success(monkeypatch, tmp_path, capsys, url):
     session = Mock()
     session.call.side_effect = lambda method, *args, **kwargs: (
         {"result": {"value": json.dumps({"url": url, "ready": "complete"})}}
-        if method == "Runtime.evaluate" else {}
+        if method == "Runtime.evaluate"
+        else {}
     )
     monkeypatch.setattr(ss.capture, "_open_session", lambda port: session)
     pin, terminate = Mock(), Mock()
@@ -151,11 +191,14 @@ def test_login_page_is_not_success(monkeypatch, tmp_path, capsys, url):
     terminate.assert_called_once_with(proc)
 
 
-@pytest.mark.parametrize(("error", "code"), [
-    (RuntimeError("Microsoft Edge not found"), cli.EXIT_USER_ERROR),
-    (RuntimeError("another process is using the Edge profile at fake"), cli.EXIT_TRANSIENT),
-    (ss.SignInRequired("reseed --profile work --visual"), cli.EXIT_AUTH),
-])
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (RuntimeError("Microsoft Edge not found"), cli.EXIT_USER_ERROR),
+        (RuntimeError("another process is using the Edge profile at fake"), cli.EXIT_TRANSIENT),
+        (ss.SignInRequired("reseed --profile work --visual"), cli.EXIT_AUTH),
+    ],
+)
 def test_dispatch_failure_codes(monkeypatch, capsys, error, code):
     monkeypatch.setattr(cli, "offer_companions", lambda **kwargs: None)
     monkeypatch.setattr(cli, "_resolve_and_activate", lambda args: ("work", 0))

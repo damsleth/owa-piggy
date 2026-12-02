@@ -376,7 +376,11 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     _add_common_options(p_storage, audience_scope=False)
     p_storage.add_argument(
-        "--url", action="append", required=True, type=https_url, metavar="<https-url>",
+        "--url",
+        action="append",
+        required=True,
+        type=https_url,
+        metavar="<https-url>",
         help="visit an HTTPS URL before exporting cookies (repeatable)",
     )
 
@@ -1124,7 +1128,8 @@ def _cmd_storage_state(args: argparse.Namespace) -> int:
         print(f"ERROR: [{alias}] storage-state failed: {type(e).__name__}", file=sys.stderr)
         if isinstance(e, RuntimeError) and not isinstance(e, CdpError):
             print(str(e), file=sys.stderr)
-        if isinstance(e, RuntimeError) and str(e).startswith("another process is using the Edge profile"):
+        busy = str(e).startswith("another process is using the Edge profile")
+        if isinstance(e, RuntimeError) and busy:
             return EXIT_TRANSIENT
         return EXIT_USER_ERROR
     print(json.dumps(state))

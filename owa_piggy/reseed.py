@@ -729,6 +729,6 @@ def _reseed_parallel(aliases: list[str], *, visual: bool = False) -> int:
     with ThreadPoolExecutor(max_workers=len(aliases)) as pool:
         rcs = list(pool.map(lambda a: _run_child(a, visual), aliases))
     print(file=sys.stderr)
-    for alias, rc in zip(aliases, rcs):
+    for alias, rc in zip(aliases, rcs, strict=True):
         print(f"=== [{alias}] {'ok' if rc == 0 else f'FAILED (exit {rc})'}", file=sys.stderr)
     return max(rcs)
