@@ -18,14 +18,21 @@ def test_filter_and_mapping():
                cookie(".login.microsoftonline.com", sameSite="Strict"),
                cookie("login.microsoftonline.com", sameSite="Lax"),
                cookie("fabrikam.sharepoint.com"), cookie("sharepoint.com"),
-               cookie("login.microsoftonline.com.evil.example"),
-               cookie(".microsoftonline.com"), cookie(".com")]
+               cookie("login.microsoftonline.com.evil.example")]
     result = ss.playwright_cookies(cookies, {"Contoso.SharePoint.Com"})
     assert [c["domain"] for c in result] == [c["domain"] for c in cookies[:4]]
     assert [c["sameSite"] for c in result] == ["Lax", "None", "Strict", "Lax"]
     assert result[0]["expires"] == -1
     assert result[1]["expires"] == 12345
     assert set(result[0]) == {"name", "value", "domain", "path", "expires", "httpOnly", "secure", "sameSite"}
+
+def test_login_exception_does_not_include_parent_domains():
+    cookies = [cookie(".microsoftonline.com"), cookie(".com"),
+               cookie(".LOGIN.MICROSOFTONLINE.COM")]
+    assert [c["domain"] for c in ss.playwright_cookies(cookies, {"app.example.org"})] == [
+        ".LOGIN.MICROSOFTONLINE.COM"
+    ]
+
 
 
 @pytest.mark.parametrize("url", ["http://contoso.example", "/relative", "https://", "https://user:pass@contoso.example", "https://contoso.example:99999", "https://bad host/"])
@@ -64,6 +71,7 @@ def test_disabled_profile_never_launches(monkeypatch):
 
 def test_capture_teardown_and_export(monkeypatch, tmp_path):
     monkeypatch.setattr(ss.config, "profile_is_disabled", lambda alias: False)
+    monkeypatch.setattr(ss.config, "load_config", lambda path: ({}, True))
     monkeypatch.setattr(ss.config, "profile_edge_dir", lambda alias: tmp_path)
     monkeypatch.setattr(ss.capture, "find_free_port", lambda: 1234)
     proc = object()
