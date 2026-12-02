@@ -7,7 +7,7 @@ name = "owa-piggy"
 version = "1.7.0"
 description = "Get an Outlook/Graph access token without registering an app in Azure AD"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "damsleth" }]
@@ -58,11 +58,11 @@ packages = ["owa_piggy"]
 [tool.ruff]
 # Matches `requires-python` and the CI test matrix floor, so UP cannot push
 # syntax or stdlib calls past what the oldest supported interpreter runs.
-target-version = "py39"
+target-version = "py310"
 line-length = 100
 
 [tool.ruff.lint]
-# UP respects target-version, so it won't push 3.9+ syntax onto a 3.8 floor.
+# UP respects target-version, so it won't push newer syntax past the 3.10 floor.
 # PTH (force-pathlib) is deliberately held out: oauth.py/cache.py use `os` by
 # design. Turn it on later as its own pass if wanted.
 select = ["E", "F", "W", "I", "B", "C4", "SIM", "UP"]
@@ -71,11 +71,8 @@ select = ["E", "F", "W", "I", "B", "C4", "SIM", "UP"]
 known-first-party = ["owa_piggy"]
 
 [tool.mypy]
-# The runtime floor is 3.9 (requires-python, and the CI matrix runs 3.9), but
-# mypy 2.x only accepts 3.10+ as a check target. `from __future__ import
-# annotations` in every module keeps the list[str] / dict[str, X] syntax safe
-# at runtime, ruff's py39 target rejects newer stdlib calls, and CI's
-# compileall + pytest on 3.9 catch anything 3.10-only that mypy would allow.
+# The runtime floor is 3.10 (requires-python, and the CI matrix runs 3.10), the
+# same as mypy 2.x's oldest check target, so mypy, ruff and the CI floor agree.
 python_version = "3.10"
 warn_unused_ignores = true
 warn_redundant_casts = true

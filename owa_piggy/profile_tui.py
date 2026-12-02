@@ -18,7 +18,8 @@ import os
 import subprocess
 import sys
 import time
-from typing import Any, Callable, TypeVar
+from collections.abc import Callable
+from typing import Any, TypeVar
 
 from . import clients as clients_mod
 from .cache import clear_cache

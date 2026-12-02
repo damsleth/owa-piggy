@@ -216,7 +216,7 @@ class CdpSession:
                 self._sock.settimeout(remaining)
                 try:
                     frame = _recv_frame(self._sock)
-                except socket.timeout as e:
+                except TimeoutError as e:
                     # Only an alias of TimeoutError from 3.10; on 3.9 it would
                     # slip past callers catching TimeoutError.
                     raise TimeoutError(f"no reply to {method} within {timeout}s") from e
