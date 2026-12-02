@@ -47,30 +47,26 @@ owa-tui if they are not on PATH yet, once. A successful interactive `setup`
 checks again. Scripts and piped output never see the question, and
 `OWA_PIGGY_NO_COMPANIONS=1` turns it off.
 
-### Edge Dev (macOS, recommended)
+### Edge sidecars
 
-owa-piggy signs in through a hidden Edge window. It uses **Edge Dev** when
-it is installed, and stable Edge otherwise:
+owa-piggy uses stable Microsoft Edge for its separate sign-in profiles.
+`OWA_EDGE_PATH` in the environment or `profiles.conf` can select another
+binary, including Edge Dev.
 
-```bash
-brew install --cask microsoft-edge@dev   # install.sh offers this
-```
-
-With stable Edge, clicking Edge in the Dock while a reseed runs can open
-into owa-piggy's hidden window, so nothing seems to happen. Edge Dev is a
-separate app, so your own Edge never collides with it, and an Edge Dev
-icon in the Dock tells you a reseed is running.
-
-Switching an existing profile to Edge Dev takes one visible sign-in, since
-Microsoft won't accept the stable Edge session from another Edge:
+If upgrading switches a profile from another channel to stable Edge, AAD
+rejects the old sidecar session (AADSTS50058). Sign in once per affected
+profile:
 
 ```bash
 owa-piggy reseed --profile <alias> --visual
 ```
 
-The first launch also asks for keychain access to "Microsoft Edge Safe
-Storage": choose **Always Allow**. `OWA_EDGE_PATH` (environment or
-`profiles.conf`) picks a different Edge binary.
+The same applies when switching channels with `OWA_EDGE_PATH`; a first launch
+may also ask for keychain access to "Microsoft Edge Safe Storage".
+
+On macOS, clicking stable Edge in the Dock while a hidden stable capture is
+running can reopen into that invisible instance, so no window appears. Wait
+for the capture to finish and click again.
 
 ## Quickstart
 

@@ -906,20 +906,24 @@ def test_auth_errors_reads_aad_refusals_from_redirects():
     assert capture.auth_errors([plain, other]) == []
 
 
-def test_find_edge_prefers_edge_dev(monkeypatch):
-    """Edge Dev wins over stable when both are installed, so a Dock click on
-    stable Edge can never reopen into a reseed's hidden window. An explicit
-    OWA_EDGE_PATH still wins over both."""
-    present = {capture._EDGE_DEV, capture._EDGE_STABLE}
+def test_find_edge_defaults_to_stable_and_honors_overrides(monkeypatch):
+    dev = "/Applications/Microsoft Edge Dev.app/Contents/MacOS/Microsoft Edge Dev"
+    present = {dev, capture._EDGE_STABLE}
     monkeypatch.setattr(capture.os.path, "isfile", lambda p: p in present)
     monkeypatch.setattr(capture.os, "access", lambda p, _m: p in present)
+    monkeypatch.setattr(capture.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(capture._config, "load_profiles_conf", lambda: {"OWA_EDGE_PATH": ""})
     monkeypatch.delenv("OWA_EDGE_PATH", raising=False)
-    assert capture.find_edge() == capture._EDGE_DEV
-    present.discard(capture._EDGE_DEV)
     assert capture.find_edge() == capture._EDGE_STABLE
+    present.discard(capture._EDGE_STABLE)
+    assert capture.find_edge() is None
+    monkeypatch.setattr(capture._config, "load_profiles_conf", lambda: {"OWA_EDGE_PATH": dev})
+    assert capture.find_edge() == dev
+    present.add(capture._EDGE_STABLE)
     monkeypatch.setenv("OWA_EDGE_PATH", capture._EDGE_STABLE)
-    present.add(capture._EDGE_DEV)
     assert capture.find_edge() == capture._EDGE_STABLE
+    monkeypatch.setenv("OWA_EDGE_PATH", dev)
+    assert capture.find_edge() == dev
 
 
 def test_silent_authorize_count():

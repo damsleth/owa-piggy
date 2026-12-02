@@ -12,14 +12,11 @@ Releases before v0.12.0 are recorded only in the annotated git tags
 
 ### Changed
 
-- Sidecars run on Edge Dev when it is installed (stable Edge otherwise).
-  On stable, clicking Edge in the Dock while a reseed ran opened into the
-  reseed's hidden window and nothing appeared. **Upgrading with Edge Dev
-  installed:** run `owa-piggy reseed --profile <alias> --visual` once per
-  profile and allow keychain access. Until then the profile's reseeds fail
-  with AADSTS50058, because Microsoft won't accept stable Edge's session
-  from Edge Dev. `install.sh` offers to install Edge Dev, and `--doctor`
-  warns while sidecars still use stable Edge.
+- Sidecars default to stable Edge again; Edge Dev is available via
+  `OWA_EDGE_PATH`. AAD rejects a sidecar session created in another channel
+  (AADSTS50058), so after switching run `owa-piggy reseed --profile <alias>
+  --visual` once per affected profile. On macOS a Dock click during a hidden
+  stable capture may reopen into that invisible instance; wait for it to finish.
 - `reseed --all` reseeds every profile at once, one child process each,
   instead of one after another. The hourly `reseed --scheduled` agent
   stays sequential. Output lines are

@@ -151,24 +151,11 @@ _JUNK_PATHS = (
     "Default/load_statistics.db-wal",
 )
 
-# Edge binaries we know about. macOS first since this tool is macOS-first;
-# the Linux paths exist for the rare dev who runs the test suite on Linux.
-#
-# Edge Dev before stable, on purpose. A capture Edge run from the stable
-# bundle *is* "Microsoft Edge" to LaunchServices: click Edge in the Dock while
-# only a reseed's headless Edge is up and the click reopens into that
-# invisible instance, so the user sees nothing happen. A separate bundle id
-# (com.microsoft.edgemac.Dev) can never catch the user's click, and a visible
-# Edge Dev window doubles as a "reseed running" signal.
-#
-# Switching channels costs one visible sign-in per profile: Edge Dev reads
-# the cookies stable Edge wrote (after a one-time keychain "Always Allow"),
-# but AAD rejects that session from the other channel (AADSTS50058 on every
-# silent sign-in). `reseed --profile <alias> --visual` in Edge Dev fixes it.
-_EDGE_DEV = "/Applications/Microsoft Edge Dev.app/Contents/MacOS/Microsoft Edge Dev"
+# Stable Edge is the default; OWA_EDGE_PATH can select Edge Dev instead.
+# On macOS a Dock click can reopen into a hidden stable capture instance.
+# Keep the non-headless fallback: some tenants refuse headless sign-in.
 _EDGE_STABLE = "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
 _EDGE_CANDIDATES = (
-    _EDGE_DEV,
     _EDGE_STABLE,
     "/usr/bin/microsoft-edge",
     "/usr/bin/microsoft-edge-stable",
@@ -179,7 +166,7 @@ def find_edge() -> str | None:
     """Return the path to a Microsoft Edge binary, or None if absent.
 
     OWA_EDGE_PATH (env, else profiles.conf) wins, then `_EDGE_CANDIDATES`
-    in order (Edge Dev first, see there). PATH lookup last so a
+    in order (stable first). PATH lookup last so a
     brew-installed `microsoft-edge` shim doesn't win over the canonical .app
     bundle on macOS."""
     override = os.environ.get("OWA_EDGE_PATH") or _config.load_profiles_conf()["OWA_EDGE_PATH"]
@@ -344,8 +331,8 @@ def _mark_last_exit(edge_dir: Path, *, clean: bool) -> None:
 
     The two choices trade a cosmetic bubble against sign-ins. Chromium drops
     every cookie without an expiry at startup unless the last session
-    crashed (ProfileImpl::ShouldRestoreOldSessionCookies; Edge Dev records a
-    SIGTERMed capture as "SessionEnded", which drops them too, measured
+    crashed (ProfileImpl::ShouldRestoreOldSessionCookies; a tested channel
+    records a SIGTERMed capture as "SessionEnded", which drops them too, measured
     2026-11-10). A crash, though, greets the next *visible* window - a
     `--visual` reseed or `owa-piggy edge` - with "Restore pages: Microsoft
     Edge closed while you had some pages open", and the
@@ -1617,8 +1604,8 @@ def capture_silent(
                     )
             elif tries := silent_authorize_count(session._buffered):
                 # AAD can refuse with a 200 "Redirecting" page whose JS
-                # carries the error (seen: AADSTS50058 for an nc Teams
-                # capture in Edge Dev, 2026-11-10), so no Location to read.
+                # carries the error (seen: AADSTS50058 for a Teams
+                # capture after a channel switch), so no Location to read.
                 # Tries without a /token redemption still mean "refused".
                 refused = True
                 hint = (
@@ -1787,9 +1774,8 @@ def auth_errors(events: list[dict[str, Any]]) -> list[str]:
     comes back as a 302 to the app with `#error=login_required&...` in the
     Location header. The app then just retries quietly, so without reading
     that header a dead session looks exactly like a slow app: a bare 60s
-    timeout. Seen 2026-11-09 when Edge Dev could not decrypt the cookies
-    stable Edge wrote: AADSTS50058 on every attempt, while OWA (refresh
-    token in localStorage, no cookie needed) still reseeded fine."""
+    timeout. A channel switch has produced AADSTS50058 on every attempt,
+    while OWA (refresh token in localStorage, no cookie needed) still reseeded."""
     seen: dict[str, None] = {}
     for m in events:
         if m.get("method") != "Network.requestWillBeSent":
@@ -1880,7 +1866,7 @@ def _pin_before_exit(session: CdpSession, log: Callable[[str], None]) -> None:
     sign-in lives in such a cookie (conditional access "no persistent
     browser session" leaves AAD's in ESTSAUTH; Okta keeps its own in one)
     lost it and sent an Okta Verify push every hourly reseed, right after a
-    `--visual` sign-in too. brkh, 2026-11-10. Edge Dev's graceful SIGTERM
+    `--visual` sign-in too. A tested channel's graceful SIGTERM
     shutdown usually flushes the pin (measured: a cookie set 2s before
     SIGTERM survives), and a hidden launch restores session cookies anyway,
     so a pin lost to a slow flush only matters to the next visible window.

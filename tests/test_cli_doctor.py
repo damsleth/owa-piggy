@@ -58,6 +58,14 @@ def test_doctor_exit_code_well_defined():
     assert result.returncode in (0, 1)
 
 
+def test_doctor_does_not_warn_about_stable_edge(tmp_config, clean_env, monkeypatch):
+    from owa_piggy import capture
+    from owa_piggy.doctor import run_doctor
+
+    monkeypatch.setattr(capture, "find_edge", lambda: capture._EDGE_STABLE)
+    assert not any(f.id == "edge_stable_channel" for f in run_doctor().findings)
+
+
 def test_doctor_fix_repairs_known_permissions(tmp_config, clean_env):
     from owa_piggy.config import profile_dir
     from owa_piggy.doctor import run_doctor
