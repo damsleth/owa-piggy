@@ -8,6 +8,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 Releases before v0.12.0 are recorded only in the annotated git tags
 (`git tag -n99`).
 
+## [1.8.1] - 2026-12-02
+
+### Fixed
+
+- The release workflow builds the macOS binary on `macos-latest`. GitHub
+  retired the `macos-14` runner, so the v1.8.0 binary job failed and its
+  GitHub Release was never created (PyPI and Homebrew got 1.8.0 as normal).
+  1.8.1 has no code changes; it brings back the GitHub Release with binaries.
+
 ## [1.8.0] - 2026-12-02
 
 ### Removed
