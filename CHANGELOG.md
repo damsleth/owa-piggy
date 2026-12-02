@@ -8,6 +8,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 Releases before v0.12.0 are recorded only in the annotated git tags
 (`git tag -n99`).
 
+## [1.8.0] - 2026-12-02
+
+### Removed
+
+- Python 3.9 support. owa-piggy now needs Python 3.10 or newer: 3.9 is past
+  end of life, and GitHub's `ubuntu-latest` runners no longer ship it, so the
+  3.9 CI and release gates could not run.
+
+### Fixed
+
+- Lint, formatting and type errors in `storage-state`.
+
+1.8.0 is the first PyPI release with the changes listed under 1.7.0. The
+v1.7.0 tag exists, but its release workflow stopped at the 3.9 gate, so it was
+never published to PyPI or as a GitHub Release (Homebrew briefly installed it).
+
 ## [1.7.0] - 2026-12-02
 
 ### Changed
