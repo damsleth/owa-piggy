@@ -8,6 +8,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 Releases before v0.12.0 are recorded only in the annotated git tags
 (`git tag -n99`).
 
+## [1.8.2] - 2026-12-02
+
+### Fixed
+
+- `storage-state` no longer fails with `TimeoutError` on heavy pages (such as
+  a SharePoint site still loading): a page that answers the readiness check
+  late counts as not ready yet, and polling continues until the deadline.
+- A CDP call that times out never cuts a reply frame in half, so reusing the
+  sidecar session after a timeout can't misread the next reply.
+
 ## [1.8.1] - 2026-12-02
 
 ### Fixed
