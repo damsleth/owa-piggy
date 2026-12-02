@@ -4,11 +4,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
 from urllib.parse import urlsplit
 
 from . import capture, config
 from .cdp import CdpError
+
+
+class SignInRequired(RuntimeError):
+    """The requested page did not complete its sign-in."""
 
 
 def https_url(value: str) -> str:
@@ -37,7 +42,7 @@ def matches_cookie(domain: str, hosts: set[str]) -> bool:
 
 def playwright_cookies(cookies: list[dict], hosts: set[str]) -> list[dict]:
     """Convert CDP cookies; Playwright defaults an unspecified SameSite to Lax."""
-    hosts = {host.lower() for host in hosts} | {"login.microsoftonline.com"}
+    hosts = {host.lower() for host in hosts}
     return [
         {
             "name": c["name"], "value": c["value"], "domain": c["domain"],
@@ -45,7 +50,9 @@ def playwright_cookies(cookies: list[dict], hosts: set[str]) -> list[dict]:
             "httpOnly": c["httpOnly"], "secure": c["secure"],
             "sameSite": c.get("sameSite") or "Lax",
         }
-        for c in cookies if matches_cookie(c["domain"], hosts)
+        for c in cookies
+        if matches_cookie(c["domain"], hosts)
+        or c["domain"].lower() in {"login.microsoftonline.com", ".login.microsoftonline.com"}
     ]
 
 
@@ -57,7 +64,11 @@ def storage_state(alias: str, urls: list[str]) -> dict:
     if not edge_dir.is_dir():
         raise RuntimeError(f"[{alias}] no Edge sidecar; run `owa-piggy reseed --profile {alias} --visual`")
     port = capture.find_free_port()
-    proc = capture.launch_edge(edge_dir, port, headless=True, url=urls[0], offscreen=True)
+    profile, _ = config.load_config(config.profile_config_path(alias))
+    user_agent = os.environ.get("OWA_USER_AGENT") or profile.get("OWA_USER_AGENT") or None
+    proc = capture.launch_edge(
+        edge_dir, port, headless=True, url=urls[0], offscreen=True, user_agent=user_agent
+    )
     session = None
     log = capture._logger(f"storage-state/{alias}")
     try:
@@ -77,7 +88,14 @@ def storage_state(alias: str, urls: list[str]) -> dict:
                     }, timeout=min(5, max(0.1, deadline - time.monotonic())))
                     state = json.loads(result.get("result", {}).get("value", "{}"))
                     current = urlsplit(state.get("url", ""))
-                    good = (current.hostname or "").lower() == host and "/authorize" not in current.path.lower() and state.get("ready") == "complete"
+                    current_host = (current.hostname or "").lower()
+                    good = (
+                        current_host == host
+                        and not capture._is_login_host(current_host)
+                        and not current_host.startswith("login.")
+                        and "/authorize" not in current.path.lower()
+                        and state.get("ready") == "complete"
+                    )
                 except CdpError:
                     good = False
                 now = time.monotonic()
@@ -90,7 +108,7 @@ def storage_state(alias: str, urls: list[str]) -> dict:
                     settled = None
                 time.sleep(0.3)
             else:
-                raise RuntimeError(f"[{alias}] sign-in did not return to the requested host; run `owa-piggy reseed --profile {alias} --visual`")
+                raise SignInRequired(f"[{alias}] sign-in did not return to the requested host; run `owa-piggy reseed --profile {alias} --visual`")
         cookies = session.call("Network.getAllCookies", {}).get("cookies", [])
         return {"cookies": playwright_cookies(cookies, {urlsplit(url).hostname for url in urls}), "origins": []}
     finally:

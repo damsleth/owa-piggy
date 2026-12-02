@@ -18,7 +18,8 @@ def test_filter_and_mapping():
                cookie(".login.microsoftonline.com", sameSite="Strict"),
                cookie("login.microsoftonline.com", sameSite="Lax"),
                cookie("fabrikam.sharepoint.com"), cookie("sharepoint.com"),
-               cookie("login.microsoftonline.com.evil.example")]
+               cookie("login.microsoftonline.com.evil.example"),
+               cookie(".microsoftonline.com"), cookie(".com")]
     result = ss.playwright_cookies(cookies, {"Contoso.SharePoint.Com"})
     assert [c["domain"] for c in result] == [c["domain"] for c in cookies[:4]]
     assert [c["sameSite"] for c in result] == ["Lax", "None", "Strict", "Lax"]
@@ -88,3 +89,68 @@ def test_capture_teardown_and_export(monkeypatch, tmp_path):
     pin.assert_called_once()
     session.close.assert_called_once()
     terminate.assert_called_once_with(proc)
+
+
+@pytest.mark.parametrize(("env", "expected"), [(None, "profile-agent"), ("env-agent", "env-agent")])
+def test_user_agent_precedence(monkeypatch, tmp_path, env, expected):
+    monkeypatch.setattr(ss.config, "profile_is_disabled", lambda alias: False)
+    monkeypatch.setattr(ss.config, "profile_edge_dir", lambda alias: tmp_path)
+    monkeypatch.setattr(ss.config, "load_config", lambda path: ({"OWA_USER_AGENT": "profile-agent"}, True))
+    if env is None:
+        monkeypatch.delenv("OWA_USER_AGENT", raising=False)
+    else:
+        monkeypatch.setenv("OWA_USER_AGENT", env)
+    launch = Mock(side_effect=RuntimeError("stop"))
+    monkeypatch.setattr(ss.capture, "launch_edge", launch)
+    with pytest.raises(RuntimeError, match="stop"):
+        ss.storage_state("work", ["https://example.com"])
+    assert launch.call_args.kwargs["user_agent"] == expected
+
+
+@pytest.mark.parametrize("url", [
+    "https://login.microsoftonline.com/common/login",
+    "https://login.microsoft.com/",
+    "https://login.live.com/",
+    "https://contoso.example/oauth2/v2.0/authorize",
+])
+def test_login_page_is_not_success(monkeypatch, tmp_path, capsys, url):
+    monkeypatch.setattr(cli, "offer_companions", lambda **kwargs: None)
+    monkeypatch.setattr(cli, "_resolve_and_activate", lambda args: ("work", 0))
+    monkeypatch.setattr(ss.config, "profile_is_disabled", lambda alias: False)
+    monkeypatch.setattr(ss.config, "profile_edge_dir", lambda alias: tmp_path)
+    monkeypatch.setattr(ss.config, "load_config", lambda path: ({}, True))
+    monkeypatch.setattr(ss.capture, "find_free_port", lambda: 1234)
+    proc = object()
+    monkeypatch.setattr(ss.capture, "launch_edge", lambda *args, **kwargs: proc)
+    session = Mock()
+    session.call.side_effect = lambda method, *args, **kwargs: (
+        {"result": {"value": json.dumps({"url": url, "ready": "complete"})}}
+        if method == "Runtime.evaluate" else {}
+    )
+    monkeypatch.setattr(ss.capture, "_open_session", lambda port: session)
+    pin, terminate = Mock(), Mock()
+    monkeypatch.setattr(ss.capture, "_pin_before_exit", pin)
+    monkeypatch.setattr(ss.capture, "_terminate", terminate)
+    clock = iter([0, 0, 0, 0, 61])
+    monkeypatch.setattr(ss.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(ss.time, "sleep", lambda _: None)
+    assert cli._dispatch(["storage-state", "--profile", "work", "--url", url]) == cli.EXIT_AUTH
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert "reseed --profile work --visual" in output.err
+    pin.assert_called_once()
+    session.close.assert_called_once()
+    terminate.assert_called_once_with(proc)
+
+
+@pytest.mark.parametrize(("error", "code"), [
+    (RuntimeError("Microsoft Edge not found"), cli.EXIT_USER_ERROR),
+    (RuntimeError("another process is using the Edge profile at fake"), cli.EXIT_TRANSIENT),
+    (ss.SignInRequired("reseed --profile work --visual"), cli.EXIT_AUTH),
+])
+def test_dispatch_failure_codes(monkeypatch, capsys, error, code):
+    monkeypatch.setattr(cli, "offer_companions", lambda **kwargs: None)
+    monkeypatch.setattr(cli, "_resolve_and_activate", lambda args: ("work", 0))
+    monkeypatch.setattr(ss, "storage_state", Mock(side_effect=error))
+    assert cli._dispatch(["storage-state", "--url", "https://example.com"]) == code
+    assert capsys.readouterr().out == ""

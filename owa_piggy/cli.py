@@ -46,7 +46,7 @@ from .config import (
     set_active_profile,
     validate_alias,
 )
-from .conventions import EXIT_AUTH, EXIT_USER_ERROR, action_envelope, emit_action
+from .conventions import EXIT_AUTH, EXIT_TRANSIENT, EXIT_USER_ERROR, action_envelope, emit_action
 from .jwt import decode_jwt, decode_jwt_segment, token_minutes_remaining
 from .oauth import CLIENT_ID
 from .profiles import create_profile, delete_profile, set_default_profile
@@ -1110,18 +1110,23 @@ def _cmd_creds(args: argparse.Namespace) -> int:
 
 def _cmd_storage_state(args: argparse.Namespace) -> int:
     from .cdp import CdpError
-    from .storage_state import storage_state
+    from .storage_state import SignInRequired, storage_state
 
     alias, rc = _resolve_and_activate(args)
     if rc:
         return rc
     try:
         state = storage_state(alias, args.url)
+    except SignInRequired as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return EXIT_AUTH
     except (RuntimeError, CdpError, OSError, TimeoutError) as e:
         print(f"ERROR: [{alias}] storage-state failed: {type(e).__name__}", file=sys.stderr)
         if isinstance(e, RuntimeError) and not isinstance(e, CdpError):
             print(str(e), file=sys.stderr)
-        return EXIT_AUTH if isinstance(e, RuntimeError) and not isinstance(e, CdpError) else EXIT_USER_ERROR
+        if isinstance(e, RuntimeError) and str(e).startswith("another process is using the Edge profile"):
+            return EXIT_TRANSIENT
+        return EXIT_USER_ERROR
     print(json.dumps(state))
     return 0
 
