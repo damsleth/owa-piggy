@@ -83,6 +83,8 @@ Edge on their own machine, running the CLI under their own account.
 **Secret output policy.** Human and agent token surfaces deliberately emit
 usable secrets. Raw token output, `token --json`, `token --env`, and agent
 wrappers are not redaction boundaries and should be handled like credentials.
+`storage-state` likewise emits live session cookies to stdout; handle its
+output and any redirected file as credentials, just like `token` output.
 That is intentional: highest possible usability and lowest possible friction is
 the point of the tool. Best-effort hygiene belongs around shell history and
 persistent logs where it does not make normal token use harder; it does not

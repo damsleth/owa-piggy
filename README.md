@@ -117,6 +117,7 @@ Bare `owa-piggy` is shorthand for `owa-piggy token` - the access token goes to s
 | `debug`                  | full setup diagnostics for one profile                                 |
 | `setup`                  | interactive first-time setup; creates the profile if new              |
 | `reseed`                 | fetch a fresh refresh token headlessly from the Edge sidecar           |
+| `storage-state`          | export sidecar cookies as Playwright storageState JSON                |
 | `decode`                 | print JWT header and payload of the current access token              |
 | `remaining`              | print minutes remaining on the current access token                   |
 | `audiences`              | list all known FOCI-accessible audiences                              |
@@ -216,6 +217,20 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 ```
 
 Whether you get tenant-admin capability (e.g. `Sites.FullControl.All` in the token's `scp` claim) depends on the FOCI client's pre-consented delegated permissions **and** your directory roles - check with `owa-piggy debug --audience sharepoint-admin`.
+
+### Playwright browser tests
+
+Use the signed-in Edge sidecar to produce Playwright storage state:
+
+```sh
+owa-piggy storage-state --profile work --url https://contoso.sharepoint.com/ > state.json
+```
+
+Repeat `--url` for each HTTPS host to visit. The output contains cookies for
+those hosts and Microsoft sign-in, but no local storage. Treat the output file
+as a credential: it contains live session cookies. If sign-in is required,
+run `owa-piggy reseed --profile work --visual` first. Cookies without a CDP
+SameSite value are exported as `Lax`, Playwright's default.
 
 ### PnP PowerShell
 

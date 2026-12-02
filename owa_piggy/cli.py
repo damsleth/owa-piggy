@@ -369,6 +369,17 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_reseed.add_argument("--json", action="store_true", help="emit action envelope on stdout")
 
+    from .storage_state import https_url
+
+    p_storage = sub.add_parser(
+        "storage-state", help="export sidecar cookies as Playwright storageState JSON"
+    )
+    _add_common_options(p_storage, audience_scope=False)
+    p_storage.add_argument(
+        "--url", action="append", required=True, type=https_url, metavar="<https-url>",
+        help="visit an HTTPS URL before exporting cookies (repeatable)",
+    )
+
     p_creds = sub.add_parser(
         "creds",
         help="store (or clear) a password + TOTP secret so unattended reseed "
@@ -1097,6 +1108,24 @@ def _cmd_creds(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_storage_state(args: argparse.Namespace) -> int:
+    from .cdp import CdpError
+    from .storage_state import storage_state
+
+    alias, rc = _resolve_and_activate(args)
+    if rc:
+        return rc
+    try:
+        state = storage_state(alias, args.url)
+    except (RuntimeError, CdpError, OSError, TimeoutError) as e:
+        print(f"ERROR: [{alias}] storage-state failed: {type(e).__name__}", file=sys.stderr)
+        if isinstance(e, RuntimeError) and not isinstance(e, CdpError):
+            print(str(e), file=sys.stderr)
+        return EXIT_AUTH if isinstance(e, RuntimeError) and not isinstance(e, CdpError) else EXIT_USER_ERROR
+    print(json.dumps(state))
+    return 0
+
+
 def _cmd_edge(args: argparse.Namespace) -> int:
     """Open a normal, interactive Edge window against the profile's sidecar
     userdata dir, then return - leaving the browser running.
@@ -1668,6 +1697,7 @@ _DISPATCH: dict[str, Callable[[argparse.Namespace], int]] = {
     "debug": _cmd_debug,
     "setup": _cmd_setup,
     "reseed": _cmd_reseed,
+    "storage-state": _cmd_storage_state,
     "decode": _cmd_decode,
     "remaining": _cmd_remaining,
     "creds": _cmd_creds,

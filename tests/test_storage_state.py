@@ -1,0 +1,90 @@
+import argparse
+import json
+from unittest.mock import Mock
+
+import pytest
+
+from owa_piggy import cli, storage_state as ss
+
+
+def cookie(domain, **extra):
+    return {"name": "fake", "value": "fake-value", "domain": domain, "path": "/",
+            "expires": 12345, "httpOnly": True, "secure": True, **extra}
+
+
+def test_filter_and_mapping():
+    cookies = [cookie("contoso.sharepoint.com", session=True),
+               cookie(".SHAREPOINT.COM", sameSite="None"),
+               cookie(".login.microsoftonline.com", sameSite="Strict"),
+               cookie("login.microsoftonline.com", sameSite="Lax"),
+               cookie("fabrikam.sharepoint.com"), cookie("sharepoint.com"),
+               cookie("login.microsoftonline.com.evil.example")]
+    result = ss.playwright_cookies(cookies, {"Contoso.SharePoint.Com"})
+    assert [c["domain"] for c in result] == [c["domain"] for c in cookies[:4]]
+    assert [c["sameSite"] for c in result] == ["Lax", "None", "Strict", "Lax"]
+    assert result[0]["expires"] == -1
+    assert result[1]["expires"] == 12345
+    assert set(result[0]) == {"name", "value", "domain", "path", "expires", "httpOnly", "secure", "sameSite"}
+
+
+@pytest.mark.parametrize("url", ["http://contoso.example", "/relative", "https://", "https://user:pass@contoso.example", "https://contoso.example:99999", "https://bad host/"])
+def test_bad_url(url):
+    with pytest.raises(argparse.ArgumentTypeError):
+        ss.https_url(url)
+
+
+def test_good_url():
+    assert ss.https_url("https://contoso.example/a?q=1") == "https://contoso.example/a?q=1"
+
+
+def test_cli_parsing_and_dispatch(monkeypatch, capsys):
+    with pytest.raises(SystemExit) as exc:
+        cli._dispatch(["storage-state", "--help"])
+    assert exc.value.code == 0
+    assert "--url" in capsys.readouterr().out
+    for args in (["storage-state"], ["storage-state", "--url", "http://example.com"]):
+        with pytest.raises(SystemExit):
+            cli._dispatch(args)
+    monkeypatch.setattr(cli, "offer_companions", lambda **kwargs: None)
+    monkeypatch.setattr(cli, "_resolve_and_activate", lambda args: ("work", 0))
+    monkeypatch.setattr(ss, "storage_state", lambda alias, urls: {"cookies": [], "origins": []})
+    assert cli._dispatch(["storage-state", "--profile", "work", "--url", "https://example.com"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"cookies": [], "origins": []}
+
+
+def test_disabled_profile_never_launches(monkeypatch):
+    monkeypatch.setattr(ss.config, "profile_is_disabled", lambda alias: True)
+    launch = Mock()
+    monkeypatch.setattr(ss.capture, "launch_edge", launch)
+    with pytest.raises(RuntimeError, match="disabled"):
+        ss.storage_state("work", ["https://example.com"])
+    launch.assert_not_called()
+
+
+def test_capture_teardown_and_export(monkeypatch, tmp_path):
+    monkeypatch.setattr(ss.config, "profile_is_disabled", lambda alias: False)
+    monkeypatch.setattr(ss.config, "profile_edge_dir", lambda alias: tmp_path)
+    monkeypatch.setattr(ss.capture, "find_free_port", lambda: 1234)
+    proc = object()
+    monkeypatch.setattr(ss.capture, "launch_edge", lambda *args, **kwargs: proc)
+    session = Mock()
+    def call(method, *args, **kwargs):
+        if method == "Runtime.evaluate":
+            return {"result": {"value": json.dumps({"url": "https://contoso.example/", "ready": "complete"})}}
+        if method == "Network.getAllCookies":
+            return {"cookies": [cookie("contoso.example"), cookie("other.example")]}
+        return {}
+    session.call.side_effect = call
+    monkeypatch.setattr(ss.capture, "_open_session", lambda port: session)
+    pin = Mock()
+    terminate = Mock()
+    monkeypatch.setattr(ss.capture, "_pin_before_exit", pin)
+    monkeypatch.setattr(ss.capture, "_terminate", terminate)
+    clock = iter([0, 0, 0, 0, 3, 3, 3])
+    monkeypatch.setattr(ss.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(ss.time, "sleep", lambda _: None)
+    result = ss.storage_state("work", ["https://contoso.example/"])
+    assert len(result["cookies"]) == 1
+    pin.assert_called_once()
+    session.close.assert_called_once()
+    terminate.assert_called_once_with(proc)

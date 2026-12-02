@@ -24,6 +24,8 @@ Releases before v0.12.0 are recorded only in the annotated git tags
 
 ### Added
 
+- Add `storage-state` to export sidecar cookies for Playwright browser tests.
+
 - `owa-piggy creds --op-item <1Password item>` stores a profile's password
   and TOTP seed (0600, next to the refresh token). With them, an unattended
   reseed whose sidecar session has died signs back in on its own - password,
