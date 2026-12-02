@@ -95,7 +95,10 @@ jobs:
           # needs every binaries leg) never ran. That silently blocked every
           # GitHub Release from 0.16.0 through 1.1.1. macOS 26 is arm64-only
           # and Homebrew builds from source, so an Intel binary served nobody.
-          - { os: macos-14,      target: macos-arm64 }
+          # macos-latest, not a pinned image: GitHub retired macos-14 too ("The
+          # configuration 'macos-14-arm64-us-default' is not supported"), which
+          # skipped the v1.8.0 GitHub Release. macos-latest is arm64.
+          - { os: macos-latest,  target: macos-arm64 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
