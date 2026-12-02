@@ -177,6 +177,30 @@ def test_call_timeout_is_a_total_deadline_despite_streaming_events():
         s.close()
 
 
+def test_call_timeout_never_splits_a_frame():
+    """storage-state polls Runtime.evaluate on short windows and keeps the
+    session after a timeout: a frame cut by the deadline must still be read
+    whole, so the next call is not parsed from mid-payload."""
+    import json
+    import struct
+
+    s, edge = _session_pair()
+    try:
+        data = json.dumps({"method": "Page.lifecycleEvent", "params": {}}).encode()
+        edge.sendall(struct.pack("!BB", 0x81, len(data)))  # header only
+        timer = threading.Timer(0.3, edge.sendall, args=(data,))
+        timer.start()
+        with pytest.raises(TimeoutError):
+            s.call("Runtime.evaluate", timeout=0.1)
+        timer.join()
+        cdp._send_frame(edge, 0x1, json.dumps({"id": 2, "result": {"ok": True}}))
+        assert s.call("Runtime.evaluate", timeout=1) == {"ok": True}
+        assert s._buffered[0]["method"] == "Page.lifecycleEvent"
+    finally:
+        edge.close()
+        s.close()
+
+
 def test_wait_event_timeout_never_splits_a_frame():
     """A frame whose payload lands after the wait window must still be read
     whole by the next wait - not parsed from mid-payload."""

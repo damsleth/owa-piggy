@@ -206,30 +206,22 @@ class CdpSession:
         )
         # A total deadline, not a per-read one: a page streaming events would
         # otherwise reset the socket timeout on every frame and never let a
-        # missing reply time out.
+        # missing reply time out. Like wait_event, wait for a frame to start and
+        # then read it whole: a socket timeout between header and payload would
+        # drop bytes, and callers that poll on short windows reuse this session.
         deadline = time.monotonic() + timeout
-        try:
-            while True:
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise TimeoutError(f"no reply to {method} within {timeout}s")
-                self._sock.settimeout(remaining)
-                try:
-                    frame = _recv_frame(self._sock)
-                except TimeoutError as e:
-                    # Only an alias of TimeoutError from 3.10; on 3.9 it would
-                    # slip past callers catching TimeoutError.
-                    raise TimeoutError(f"no reply to {method} within {timeout}s") from e
-                msg: dict[str, Any] = json.loads(frame)
-                if msg.get("id") == msg_id:
-                    if "error" in msg:
-                        raise CdpError(method, msg["error"])
-                    result: dict[str, Any] = msg.get("result", {})
-                    return result
-                if "method" in msg:
-                    self._buffered.append(msg)
-        finally:
-            self._sock.settimeout(None)
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not select.select([self._sock], [], [], remaining)[0]:
+                raise TimeoutError(f"no reply to {method} within {timeout}s")
+            msg: dict[str, Any] = json.loads(_recv_frame(self._sock))
+            if msg.get("id") == msg_id:
+                if "error" in msg:
+                    raise CdpError(method, msg["error"])
+                result: dict[str, Any] = msg.get("result", {})
+                return result
+            if "method" in msg:
+                self._buffered.append(msg)
 
     def wait_event(
         self,
