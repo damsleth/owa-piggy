@@ -10,6 +10,8 @@ Releases before v0.12.0 are recorded only in the annotated git tags
 
 ## [Unreleased]
 
+## [1.8.3] - 2026-12-04
+
 ### Added
 
 - Google OAuth client credentials appear as a read-only `gauth` client in the
