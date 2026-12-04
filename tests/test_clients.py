@@ -38,6 +38,17 @@ def test_missing_store_is_empty_not_an_error(profile):
     assert clients.capture_targets(profile) == []
 
 
+def test_app_credentials_are_derived_from_google_settings():
+    google = {
+        "OWA_PROVIDER": "google",
+        "OWA_CLIENT_ID": "fake-client",
+        "OWA_CLIENT_SECRET": "fake-secret",
+    }
+    assert clients.app_credentials(google) == [{"name": "gauth", "enabled": True}]
+    assert clients.app_credentials({"OWA_REFRESH_TOKEN": "fake-rt-for-tests"}) == []
+    assert clients.app_credentials({**google, "OWA_CLIENT_SECRET": ""}) == []
+
+
 def test_save_and_load_round_trip(profile):
     clients.save_client(profile, TEAMS, refresh_token="rt-1")
     entry = clients.load_clients(profile)[TEAMS]

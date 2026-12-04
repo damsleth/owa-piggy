@@ -205,6 +205,17 @@ def load_records(alias: str) -> list[dict[str, Any]]:
     return list(read_doc(profile_config_path(alias))["clients"])
 
 
+def app_credentials(config: dict[str, str]) -> list[dict[str, Any]]:
+    """Read-only client entries derived from supported profile credentials."""
+    if (
+        config.get("OWA_PROVIDER", "").strip() == "google"
+        and config.get("OWA_CLIENT_ID", "").strip()
+        and config.get("OWA_CLIENT_SECRET", "").strip()
+    ):
+        return [{"name": "gauth", "enabled": True}]
+    return []
+
+
 def load_clients(alias: str, *, include_disabled: bool = False) -> dict[str, ClientEntry]:
     """Bound clients for a profile as `{key: entry}`, or {} when there are none.
 

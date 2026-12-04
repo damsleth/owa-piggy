@@ -8,6 +8,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 Releases before v0.12.0 are recorded only in the annotated git tags
 (`git tag -n99`).
 
+## [Unreleased]
+
+### Added
+
+- Google OAuth client credentials appear as a read-only `gauth` client in the
+  dashboard, profile list and JSON status. JSON status includes granted scopes
+  when the refresh response supplies them.
+
 ## [1.8.2] - 2026-12-02
 
 ### Fixed

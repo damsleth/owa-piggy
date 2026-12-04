@@ -470,6 +470,23 @@ def _client_profile(tmp_path, monkeypatch):
     return teams, record, state
 
 
+def test_google_client_is_visible_and_read_only():
+    record = {"name": "gauth", "enabled": True}
+    assert profile_tui._client_cell("gauth", record, {"OWA_PROVIDER": "google"}, 0)[:2] == (
+        "●",
+        profile_tui.GREEN,
+    )
+    state = object()
+    actions = (
+        profile_tui._client_toggle("work", "gauth", "gauth", record),
+        profile_tui._client_add(state, "work", "gauth", "gauth", record, {}),
+        profile_tui._client_edit(state, "work", "gauth", "gauth", record),
+        profile_tui._client_remove(state, "work", "gauth", "gauth", record),
+        profile_tui._client_capture(state, "work", "gauth", "gauth", record),
+    )
+    assert all("derived from profile settings" in message for message in actions)
+
+
 def test_client_toggle_round_trip_keeps_token(tmp_path, monkeypatch):
     teams, record, _ = _client_profile(tmp_path, monkeypatch)
     msg = profile_tui._client_toggle("work", "teams", teams, record)

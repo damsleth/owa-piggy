@@ -117,6 +117,7 @@ def _probe_profile(
         "scheduled": launchd_is_scheduled(alias),
         # Taken before the PIM swap below rebinds `config`.
         "reseed": reseed_health(config),
+        "clients": clients.app_credentials(config),
     }
     if _profile_is_disabled(alias):
         probe["disabled"] = True
@@ -227,6 +228,12 @@ def _status_json(probe: dict[str, Any]) -> dict[str, Any]:
         "reseed": probe["reseed"],
         "hints": [],
     }
+    if probe.get("clients"):
+        report["clients"] = probe["clients"]
+        report["auth_method"] = "google_oauth_client"
+        result = probe.get("result") or {}
+        if isinstance(result.get("scope"), str) and result["scope"].strip():
+            report["granted_scopes"] = result["scope"].split()
     if probe["disabled"]:
         report["state"] = "disabled"
         report["hints"].append("profile is disabled")

@@ -475,6 +475,8 @@ def _action_edit_config(state: PickerState, current: str) -> str:
 
 
 def _client_toggle(current: str, label: str, key: str | None, record: dict[str, Any] | None) -> str:
+    if key == "gauth":
+        return "gauth is derived from profile settings; edit the profile config."
     if key is None:
         return "owa is the profile's own token; toggle the profile on the first column."
     if record is None:
@@ -495,6 +497,8 @@ def _client_add(
     record: dict[str, Any] | None,
     records_by_alias: dict[str, list[dict[str, Any]]],
 ) -> str:
+    if key == "gauth":
+        return "gauth is derived from profile settings; edit the profile config."
     if key is None:
         return "owa is the profile's own token; nothing to add."
     if record is not None:
@@ -531,6 +535,8 @@ def _client_add(
 def _client_edit(
     state: PickerState, current: str, label: str, key: str | None, record: dict[str, Any] | None
 ) -> str:
+    if key == "gauth":
+        return "gauth is derived from profile settings; edit the profile config."
     if key is None or record is None:
         return f"{label}: nothing to edit here."
     if key in clients_mod.DECLARED_SERVICES or key == clients_mod.PIM_CLIENT_ID:
@@ -561,6 +567,8 @@ def _client_edit(
 def _client_remove(
     state: PickerState, current: str, label: str, key: str | None, record: dict[str, Any] | None
 ) -> str:
+    if key == "gauth":
+        return "gauth is derived from profile settings; edit the profile config."
     if key is None:
         return "owa is the profile's own token; d on the first column deletes the profile."
     if record is None:
@@ -576,6 +584,8 @@ def _client_remove(
 def _client_capture(
     state: PickerState, current: str, label: str, key: str | None, record: dict[str, Any] | None
 ) -> str:
+    if key == "gauth":
+        return "gauth is derived from profile settings; edit the profile config."
     if key is None:
         return _action_reseed(state, current)
     if record is None:
@@ -638,7 +648,9 @@ def print_plain_list() -> int:
     for alias in profiles:
         marker = "*" if alias == default else ("x" if alias in enabled else " ")
         sched = " (S)" if alias in scheduled else ""
-        print(f" {marker} {alias}{sched}")
+        app = clients_mod.app_credentials(_profile_config(alias))
+        suffix = "  [gauth]" if app else ""
+        print(f" {marker} {alias}{sched}{suffix}")
     return 0
 
 
@@ -737,6 +749,10 @@ def _client_cell(
     ● green  in use and healthy        ● yellow  added, needs attention
     ○ dim    disabled (token kept)     · dim     not added
     """
+    if key == "gauth":
+        if record:
+            return "●", GREEN, "Google OAuth client (profile settings)"
+        return "·", DIM, "no Google OAuth client"
     if classify_profile_type(config) != "m365":
         return " ", DIM, "not an AAD profile"
     if key is None:
@@ -918,7 +934,11 @@ def run_dashboard(
     def load_clients_view(
         profiles: list[str],
     ) -> tuple[dict[str, list[dict[str, Any]]], list[tuple[str, str | None]]]:
-        records = {alias: clients_mod.load_records(alias) for alias in profiles}
+        records = {
+            alias: clients_mod.load_records(alias)
+            + clients_mod.app_credentials(_profile_config(alias))
+            for alias in profiles
+        }
         columns = _client_columns(records)
         state.col = max(0, min(state.col, len(columns)))
         return records, columns

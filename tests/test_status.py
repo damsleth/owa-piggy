@@ -2,6 +2,8 @@
 
 from types import SimpleNamespace
 
+import pytest
+
 from owa_piggy import status as status_mod
 
 
@@ -28,6 +30,30 @@ def test_status_json_marks_disabled_without_probe(monkeypatch, tmp_config, clean
     assert report["state"] == "disabled"
     assert report["hints"] == ["profile is disabled"]
     assert calls == []
+
+
+def test_disabled_google_client_is_visible_without_refresh(monkeypatch, tmp_config, clean_env):
+    from owa_piggy.config import profile_dir, save_config, save_profiles_conf, set_active_profile
+
+    profile_dir("work").mkdir(parents=True)
+    set_active_profile("work")
+    save_config(
+        {
+            "OWA_PROVIDER": "google",
+            "OWA_CLIENT_ID": "fake-client",
+            "OWA_CLIENT_SECRET": "fake-secret",
+            "OWA_REFRESH_TOKEN": "fake-rt-for-tests",
+        }
+    )
+    save_profiles_conf({"OWA_DEFAULT_PROFILE": "", "OWA_PROFILES": []})
+    monkeypatch.setattr(
+        "owa_piggy.token_flow.google_exchange_token",
+        lambda *_args: pytest.fail("disabled profile must not refresh"),
+    )
+    report = status_mod.status_report("work")
+    assert report["state"] == "disabled"
+    assert report["clients"] == [{"name": "gauth", "enabled": True}]
+    assert "granted_scopes" not in report
 
 
 def test_status_json_keeps_legacy_fallback_when_registry_missing(
@@ -129,7 +155,11 @@ def test_status_google_profile_shows_no_hard_cap(monkeypatch, tmp_config, clean_
     )
     monkeypatch.setattr(
         "owa_piggy.token_flow.google_exchange_token",
-        lambda cid, secret, rt: {"access_token": "ya29.a0-opaque-not-a-jwt", "expires_in": 3600},
+        lambda cid, secret, rt: {
+            "access_token": "fake-access-token",
+            "expires_in": 3600,
+            "scope": "scope-one scope-two",
+        },
     )
     monkeypatch.setattr(status_mod, "launchd_is_scheduled", lambda _alias: False)
 
@@ -140,6 +170,12 @@ def test_status_google_profile_shows_no_hard_cap(monkeypatch, tmp_config, clean_
     assert "does not expire (Google refresh tokens are long-lived)" in out
     assert "run `owa-piggy reseed`" not in out
     assert "no valid token" not in out
+    report = status_mod.status_report("work")
+    assert report["clients"] == [{"name": "gauth", "enabled": True}]
+    assert report["auth_method"] == "google_oauth_client"
+    assert report["granted_scopes"] == ["scope-one", "scope-two"]
+    assert "gsecret" not in str(report)
+    assert "fake-access-token" not in str(report)
 
 
 def test_debug_honors_profile_default_audience(

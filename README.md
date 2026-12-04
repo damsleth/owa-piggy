@@ -385,6 +385,8 @@ Per-profile config lives at `~/.config/owa-piggy/profiles/<alias>/config.json`, 
 
 `owa-piggy clients enable|disable <name>` toggles a client without forgetting its token: a disabled client is not used for minting, not captured on reseed, and drops out of the profile's `services` (so owa-tools `-A` skips it). Every write is a locked read-modify-write, so concurrent token rotations can't overwrite each other. The dashboard's `c` key edits a copy, validates it, and merges only what you changed. Profiles from before 1.3 (`config` + `clients.json`) must run owa-piggy 1.3.x once, which migrates them and keeps the old files as `*.v1.bak`; delete those once everything works.
 
+Google profiles with an OAuth client ID and secret show a read-only `gauth` client in the dashboard and profile list. The entry comes from profile settings and is not stored in `clients[]`. Edit the profile config to change it. `status --json` shows the authentication method and any scopes returned by the live refresh.
+
 A small registry at `~/.config/owa-piggy/profiles.conf` tracks which profiles exist and which is the default.
 
 Writes are atomic (temp file + fsync + rename) so a crash mid-rotation cannot corrupt the only live token. Environment variables take precedence over the config file:

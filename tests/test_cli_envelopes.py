@@ -123,3 +123,20 @@ def test_profiles_json_carries_services_and_edge_dir(tmp_config):
     [row] = cli._profiles_report()["profiles"]
     assert row["services"] == ["owa"]
     assert row["edge_dir"].endswith("profiles/default/edge-profile")
+
+
+def test_google_client_appears_in_profile_lists(tmp_config, clean_env, capsys):
+    from owa_piggy import cli, profile_tui
+    from owa_piggy.config import save_config
+
+    save_config(
+        {
+            "OWA_PROVIDER": "google",
+            "OWA_CLIENT_ID": "fake-client",
+            "OWA_CLIENT_SECRET": "fake-secret",
+        }
+    )
+    [row] = cli._profiles_report()["profiles"]
+    assert row["clients"] == [{"name": "gauth", "enabled": True}]
+    profile_tui.print_plain_list()
+    assert "default  [gauth]" in capsys.readouterr().out

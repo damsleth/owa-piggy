@@ -1494,7 +1494,7 @@ def _profiles_report() -> dict[str, Any]:
             services = clients.profile_services(alias, config)
             profile_clients = [
                 {"name": r["name"], "enabled": r.get("enabled", True) is not False}
-                for r in clients.load_records(alias)
+                for r in clients.load_records(alias) + clients.app_credentials(config)
             ]
         out.append(
             {
