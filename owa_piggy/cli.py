@@ -407,6 +407,30 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_creds.add_argument("--clear", action="store_true", help="forget the stored credentials")
 
+    p_mode = sub.add_parser(
+        "mode",
+        help="show or set where a profile's token may be copied: client (default), vps, cf, vps,cf",
+    )
+    _add_common_options(p_mode, audience_scope=False)
+    p_mode.add_argument(
+        "value", nargs="?", choices=MODES, default=None, help="new mode; omit to print it"
+    )
+
+    p_push = sub.add_parser(
+        "push",
+        help="copy refresh tokens of non-client profiles to their remote runners (vps, cf)",
+    )
+    _add_common_options(p_push, audience_scope=False)
+    p_push.add_argument(
+        "--all",
+        action="store_true",
+        dest="all_profiles",
+        help="every profile with a non-client mode",
+    )
+    p_push.add_argument(
+        "--dry-run", action="store_true", help="show profile, target and sizes; send nothing"
+    )
+
     p_edge = sub.add_parser(
         "edge", help="open a normal Edge window using a profile's sidecar session"
     )
