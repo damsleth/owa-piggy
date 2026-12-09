@@ -45,6 +45,8 @@ _META: dict[str, dict[str, Any]] = {
     "setup": {"mutates": True},
     "reseed": {"mutates": True},
     "tui": {"output": "text", "mutates": True},
+    "mode": {"output": "text", "mutates": True},
+    "push": {"output": "text"},
     "decode": {"output": "text"},
     "remaining": {"output": "text"},
     "audiences": {"output": "text"},

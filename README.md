@@ -117,6 +117,8 @@ Bare `owa-piggy` is shorthand for `owa-piggy token` - the access token goes to s
 | `debug`                  | full setup diagnostics for one profile                                 |
 | `setup`                  | interactive first-time setup; creates the profile if new              |
 | `reseed`                 | fetch a fresh refresh token headlessly from the Edge sidecar           |
+| `mode`                   | show or set a profile's `OWA_MODE` (`client` default, `vps`, `cf`, `vps,cf`): where its token may be copied |
+| `push`                   | copy the token of profiles whose mode is not `client` to their remote runners (`--profile`, `--all`, `--dry-run`) |
 | `storage-state`          | export sidecar cookies as Playwright storageState JSON                |
 | `decode`                 | print JWT header and payload of the current access token              |
 | `remaining`              | print minutes remaining on the current access token                   |
@@ -326,6 +328,48 @@ Only step 1 runs continuously. Steps 2-5 fire on `owa-piggy reseed`, which is ne
 
 ---
 
+## Remote runners (opt-in)
+
+By default a refresh token never leaves this machine. A profile opts in with
+`OWA_MODE` in its settings: `client` (the default, and what an absent setting
+means), `vps`, `cf`, or `vps,cf`. Nothing changes for a profile without a mode.
+
+```sh
+owa-piggy mode --profile work vps,cf     # set (no value prints it)
+owa-piggy push --profile work --dry-run  # profile, target, sizes; sends nothing
+owa-piggy push --all                     # every profile whose mode is not client
+```
+
+`push` only reads the profile; it never refreshes or reseeds. A `client`
+profile is never sent, even with `--profile` (it says so and exits 0). Output
+is one line per profile and target, never a token; the exit code is non-zero if
+any target failed. `setup --mode <m>` sets the mode once setup succeeded.
+
+- `vps`: `rsync` of that profile's `config.json` (the refresh token and
+  settings; never `cache.json` or the Edge profile) to
+  `$OWA_PUSH_VPS/<profile>/config.json`. `OWA_PUSH_VPS` is any rsync
+  destination, e.g. `owa-push:`, so your `~/.ssh/config` picks host and key (a
+  key restricted with `rrsync` works). rsync writes a temp file and renames it,
+  so a reader on the VPS never sees half a file.
+- `cf`: `POST $OWA_PUSH_CF_URL/ingest/accounts` with `Authorization: Bearer
+  $OWA_PUSH_CF_TOKEN`, one krok mailbox account per
+  profile: `alias` (the profile name, or the profile setting `OWA_PUSH_CF_ALIAS`),
+  `provider` (`msal` or `google`; other providers are skipped), `client_id`,
+  `refresh_token`, and when set `email`, `tenant_id`, `origin`, `client_secret`,
+  `rt_issued_at`.
+
+Only this machine reseeds, so keep `owa-piggy reseed` on its schedule and run
+`push` after it. A remote runner uses the pushed profile with
+`OWA_AUTO_RESEED=0`: when the token expires `owa-piggy token` fails at once
+with the AAD error and a non-zero exit instead of opening a browser, and the
+runner waits for the next reseed and push.
+
+On the remote host, enable each pushed profile once: `push` copies only
+`config.json`, and a profile missing from that host's `profiles.conf` is
+disabled (`owa-piggy profiles` toggles it). Each push replaces the remote copy,
+including a token the runner has rotated since; the token from this machine
+still refreshes.
+
 ## Diagnostics
 
 ```sh
@@ -397,6 +441,9 @@ Writes are atomic (temp file + fsync + rename) so a crash mid-rotation cannot co
 - `OWA_ORIGIN` - override the `Origin` header used in the token exchange. Auto-derived per client; set automatically alongside `OWA_CLIENT_ID` / `OWA_CAPTURE_URL` when capturing a non-FOCI client so the exchange replays under the minting origin.
 - `OWA_DEFAULT_AUDIENCE` - change the default audience (a short name from `owa-piggy audiences` like `outlook`, or a full https URL). Command-line `--audience` / `--scope` still wins. A profile bound to a non-default `OWA_CLIENT_ID` implies its own default: the Azure DevOps client defaults to `devops`, the Teams web client to `teams`, so `owa-piggy token --profile nc-ado` and `--profile dno-teams` need no `--audience` at all. Only the graph fallback is replaced - every explicit tier above still wins.
 - `OWA_PASSWORD`, `OWA_TOTP_SECRET` - written by `owa-piggy creds --op-item <item>` (never by hand): the account password and the base32 seed behind its one-time password, copied from 1Password via `op`. With both set, a scheduled reseed that finds the sidecar session dead signs in itself (password, verification code, stay signed in) instead of backing off. Opt-in per profile, and a real trade - see SECURITY.md. `creds --clear` removes them.
+- `OWA_MODE` - per-profile, set with `owa-piggy mode`: `client` (default), `vps`, `cf` or `vps,cf`. Only `push` reads it. See "Remote runners".
+- `OWA_PUSH_VPS`, `OWA_PUSH_CF_URL`, `OWA_PUSH_CF_TOKEN` - environment for `push`: the rsync destination for `vps`, and the krok URL and ingest bearer for `cf`. `OWA_PUSH_CF_ALIAS` (a profile setting) names the krok account when it differs from the profile name.
+- `OWA_AUTO_RESEED=0` - make `owa-piggy token` fail at once on an expired refresh token instead of reseeding through Edge (for remote runners).
 - `OWA_SHAREPOINT_TENANT` - SharePoint tenant name (the `.onmicrosoft.com` prefix, e.g. `contoso365`) used to fill the `{tenant}` placeholder for the `sharepoint` / `sharepoint-admin` audiences. Auto-derived and persisted on first use; `--sharepoint-tenant` overrides it. See [SharePoint](#sharepoint-tenant-admin).
 - `OWA_PROFILE` - select the active profile, overriding `OWA_DEFAULT_PROFILE`. Equivalent to `--profile <alias>`.
 - `OWA_AUTH_MODE` - stamped on the profile config by `setup` (`scrape` for legacy MSAL paste flow, `capture` for the network-capture flow used by encrypted-MSAL / Okta-federated tenants). `reseed` branches on this to pick the right mechanism.

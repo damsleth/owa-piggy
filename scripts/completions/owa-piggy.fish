@@ -1,22 +1,24 @@
 # fish completion for owa-piggy
 # Disable file completion unless a command opts back in.
 complete -c owa-piggy -f
-complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds edge tui audiences install-owa-tools version clients profiles' -a token -d 'print access token (default when no command given)'
-complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds edge tui audiences install-owa-tools version clients profiles' -a status -d 'compact ISO8601 health summary (all profiles if --profile omitted)'
-complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds edge tui audiences install-owa-tools version clients profiles' -a debug -d 'dump full setup diagnostics for one profile'
-complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds edge tui audiences install-owa-tools version clients profiles' -a decode -d 'print the JWT header and payload of the current access token'
-complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds edge tui audiences install-owa-tools version clients profiles' -a remaining -d 'print minutes remaining on the current access token'
-complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds edge tui audiences install-owa-tools version clients profiles' -a setup -d 'interactive first-time setup; creates the profile if new'
-complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds edge tui audiences install-owa-tools version clients profiles' -a reseed -d 'fetch a fresh refresh token headlessly from the Edge sidecar'
-complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds edge tui audiences install-owa-tools version clients profiles' -a storage-state -d 'export sidecar cookies as Playwright storageState JSON'
-complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds edge tui audiences install-owa-tools version clients profiles' -a creds -d 'store (or clear) a password + TOTP secret so unattended reseed can sign in when the sidecar session dies'
-complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds edge tui audiences install-owa-tools version clients profiles' -a edge -d 'open a normal Edge window using a profile\'s sidecar session'
-complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds edge tui audiences install-owa-tools version clients profiles' -a tui -d 'interactive token-health dashboard (profiles + freshness)'
-complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds edge tui audiences install-owa-tools version clients profiles' -a audiences -d 'list all audiences'
-complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds edge tui audiences install-owa-tools version clients profiles' -a install-owa-tools -d 'install the companion owa-tools suite (brew, pipx or uv)'
-complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds edge tui audiences install-owa-tools version clients profiles' -a version -d 'print version information'
-complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds edge tui audiences install-owa-tools version clients profiles' -a clients -d 'list / add / remove the other services a profile signs in to'
-complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds edge tui audiences install-owa-tools version clients profiles' -a profiles -d 'list / manage profiles'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a token -d 'print access token (default when no command given)'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a status -d 'compact ISO8601 health summary (all profiles if --profile omitted)'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a debug -d 'dump full setup diagnostics for one profile'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a decode -d 'print the JWT header and payload of the current access token'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a remaining -d 'print minutes remaining on the current access token'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a setup -d 'interactive first-time setup; creates the profile if new'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a reseed -d 'fetch a fresh refresh token headlessly from the Edge sidecar'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a storage-state -d 'export sidecar cookies as Playwright storageState JSON'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a creds -d 'store (or clear) a password + TOTP secret so unattended reseed can sign in when the sidecar session dies'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a mode -d 'show or set where a profile\'s token may be copied: client (default), vps, cf, vps,cf'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a push -d 'copy refresh tokens of non-client profiles to their remote runners (vps, cf)'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a edge -d 'open a normal Edge window using a profile\'s sidecar session'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a tui -d 'interactive token-health dashboard (profiles + freshness)'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a audiences -d 'list all audiences'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a install-owa-tools -d 'install the companion owa-tools suite (brew, pipx or uv)'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a version -d 'print version information'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a clients -d 'list / add / remove the other services a profile signs in to'
+complete -c owa-piggy -n 'not __fish_seen_subcommand_from token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles' -a profiles -d 'list / manage profiles'
 complete -c owa-piggy -n '__fish_seen_subcommand_from token' -o h
 complete -c owa-piggy -n '__fish_seen_subcommand_from token' -l help
 complete -c owa-piggy -n '__fish_seen_subcommand_from token' -l profile
@@ -61,6 +63,7 @@ complete -c owa-piggy -n '__fish_seen_subcommand_from setup' -o h
 complete -c owa-piggy -n '__fish_seen_subcommand_from setup' -l help
 complete -c owa-piggy -n '__fish_seen_subcommand_from setup' -l profile
 complete -c owa-piggy -n '__fish_seen_subcommand_from setup' -l email
+complete -c owa-piggy -n '__fish_seen_subcommand_from setup' -l mode
 complete -c owa-piggy -n '__fish_seen_subcommand_from setup' -l from-trau
 complete -c owa-piggy -n '__fish_seen_subcommand_from setup' -l trau-tenant
 complete -c owa-piggy -n '__fish_seen_subcommand_from setup' -l trau-sub
@@ -87,6 +90,14 @@ complete -c owa-piggy -n '__fish_seen_subcommand_from creds' -l help
 complete -c owa-piggy -n '__fish_seen_subcommand_from creds' -l profile
 complete -c owa-piggy -n '__fish_seen_subcommand_from creds' -l op-item
 complete -c owa-piggy -n '__fish_seen_subcommand_from creds' -l clear
+complete -c owa-piggy -n '__fish_seen_subcommand_from mode' -o h
+complete -c owa-piggy -n '__fish_seen_subcommand_from mode' -l help
+complete -c owa-piggy -n '__fish_seen_subcommand_from mode' -l profile
+complete -c owa-piggy -n '__fish_seen_subcommand_from push' -o h
+complete -c owa-piggy -n '__fish_seen_subcommand_from push' -l help
+complete -c owa-piggy -n '__fish_seen_subcommand_from push' -l profile
+complete -c owa-piggy -n '__fish_seen_subcommand_from push' -l all
+complete -c owa-piggy -n '__fish_seen_subcommand_from push' -l dry-run
 complete -c owa-piggy -n '__fish_seen_subcommand_from edge' -o h
 complete -c owa-piggy -n '__fish_seen_subcommand_from edge' -l help
 complete -c owa-piggy -n '__fish_seen_subcommand_from edge' -l profile

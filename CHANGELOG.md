@@ -10,6 +10,18 @@ Releases before v0.12.0 are recorded only in the annotated git tags
 
 ## [Unreleased]
 
+### Added
+
+- `owa-piggy mode [--profile <alias>] [client|vps|cf|vps,cf]` shows or sets a
+  profile's `OWA_MODE`, which says whether its refresh token may be copied to
+  remote runners. Absent means `client`: nothing changes for a profile that
+  never sets it. `setup --mode <m>` sets it after a successful setup.
+- `owa-piggy push [--profile <alias> | --all] [--dry-run]` copies the token of
+  profiles whose mode is not `client` to a VPS (`rsync` of `config.json` to
+  `$OWA_PUSH_VPS/<profile>/`) and/or a krok Worker (`POST /ingest/accounts`,
+  `OWA_PUSH_CF_URL` + `OWA_PUSH_CF_TOKEN`). It never prints a token and never
+  refreshes or reseeds. A remote runner runs with `OWA_AUTO_RESEED=0`.
+
 ## [1.8.3] - 2026-12-04
 
 ### Added

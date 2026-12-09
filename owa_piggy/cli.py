@@ -50,6 +50,7 @@ from .conventions import EXIT_AUTH, EXIT_TRANSIENT, EXIT_USER_ERROR, action_enve
 from .jwt import decode_jwt, decode_jwt_segment, token_minutes_remaining
 from .oauth import CLIENT_ID
 from .profiles import create_profile, delete_profile, set_default_profile
+from .push import MODES, canonical_mode, push_profiles
 from .reseed import do_reseed, do_reseed_all, do_reseed_scheduled
 from .scopes import (
     KNOWN_AUDIENCE_TEMPLATES,
@@ -105,6 +106,8 @@ examples:
   owa-piggy reseed --profile work                  # recover from 24h hard-expiry
   owa-piggy reseed --profile work --visual         # same, in a visible Edge window
   owa-piggy creds --profile work --op-item "work m365"  # store password+TOTP for unattended sign-in
+  owa-piggy mode --profile work vps                # let this profile's token be pushed to the VPS
+  owa-piggy push --all --dry-run                   # preview the copy to remote runners
   owa-piggy reseed --all                           # reseed every configured profile, in parallel
   owa-piggy reseed --all --visual                  # same, one visible Edge window per profile
   owa-piggy reseed --scheduled                      # reseed only OWA_SCHEDULED (launchd uses this)
@@ -252,6 +255,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="use Edge network-capture flow (required for "
         "encrypted-MSAL/Okta tenants); validates "
         "captured token belongs to this account",
+    )
+    p_setup.add_argument(
+        "--mode",
+        choices=MODES,
+        default=None,
+        help="after a successful setup, also set the profile's OWA_MODE (see `mode`)",
     )
     p_setup.add_argument(
         "--from-trau",
@@ -963,9 +972,41 @@ def _cmd_setup(args: argparse.Namespace) -> int:
             or None
         ),
     )
+    if setup_rc == 0 and getattr(args, "mode", None):
+        save_config({"OWA_MODE": args.mode}, profile_config_path(alias))
     if setup_rc == 0:
         offer_companions()
     return setup_rc
+
+
+def _cmd_mode(args: argparse.Namespace) -> int:
+    alias, rc = _resolve_and_activate(args)
+    if rc:
+        return rc
+    if args.value is None:
+        try:
+            print(canonical_mode(load_config()[0].get("OWA_MODE", "")))
+        except ValueError as e:
+            print(f"ERROR: [{alias}] {e}", file=sys.stderr)
+            return 1
+        return 0
+    save_config({"OWA_MODE": args.value}, profile_config_path(alias))
+    print(f"[{alias}] mode: {args.value}")
+    return 0
+
+
+def _cmd_push(args: argparse.Namespace) -> int:
+    if args.all_profiles:
+        if args.profile:
+            print("ERROR: --all and --profile are mutually exclusive.", file=sys.stderr)
+            return 1
+        profiles = [a for a in list_profiles() if not profile_is_disabled(a)]
+    else:
+        alias, rc = _resolve_and_activate(args)
+        if rc:
+            return rc
+        profiles = [alias]
+    return push_profiles(profiles, dry_run=args.dry_run, explicit=not args.all_profiles)
 
 
 def _act(t0: float, **fields: Any) -> None:
@@ -1711,6 +1752,8 @@ _DISPATCH: dict[str, Callable[[argparse.Namespace], int]] = {
     "decode": _cmd_decode,
     "remaining": _cmd_remaining,
     "creds": _cmd_creds,
+    "mode": _cmd_mode,
+    "push": _cmd_push,
     "edge": _cmd_edge,
     "tui": _cmd_tui,
     "audiences": _cmd_audiences,

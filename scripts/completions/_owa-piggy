@@ -12,6 +12,8 @@ _owa_piggy() {
     'reseed:fetch a fresh refresh token headlessly from the Edge sidecar'
     'storage-state:export sidecar cookies as Playwright storageState JSON'
     'creds:store (or clear) a password + TOTP secret so unattended reseed can sign in when the sidecar session dies'
+    'mode:show or set where a profile'\''s token may be copied\: client (default), vps, cf, vps,cf'
+    'push:copy refresh tokens of non-client profiles to their remote runners (vps, cf)'
     'edge:open a normal Edge window using a profile'\''s sidecar session'
     'tui:interactive token-health dashboard (profiles + freshness)'
     'audiences:list all audiences'
@@ -30,10 +32,12 @@ _owa_piggy() {
     debug) compadd -- -h --help --profile --no-cache --audience --scope --sharepoint-tenant ;;
     decode) compadd -- -h --help --profile --no-cache --audience --scope --sharepoint-tenant ;;
     remaining) compadd -- -h --help --profile --no-cache --audience --scope --sharepoint-tenant ;;
-    setup) compadd -- -h --help --profile --email --from-trau --trau-tenant --trau-sub --user-agent --sharepoint-tenant --with-client --google --google-client-id --google-client-secret --json ;;
+    setup) compadd -- -h --help --profile --email --mode --from-trau --trau-tenant --trau-sub --user-agent --sharepoint-tenant --with-client --google --google-client-id --google-client-secret --json ;;
     reseed) compadd -- -h --help --profile --all --scheduled --visual --json ;;
     storage-state) compadd -- -h --help --profile --url ;;
     creds) compadd -- -h --help --profile --op-item --clear ;;
+    mode) compadd -- -h --help --profile ;;
+    push) compadd -- -h --help --profile --all --dry-run ;;
     edge) compadd -- -h --help --profile ;;
     tui) compadd -- -h --help --profile --no-cache --audience --scope --sharepoint-tenant ;;
     audiences) compadd -- -h --help ;;
