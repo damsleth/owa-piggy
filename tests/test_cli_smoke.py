@@ -1212,6 +1212,28 @@ def _stub_picker_environment(monkeypatch, *, profiles, default, enabled=None, ke
     monkeypatch.setattr(termios, "tcsetattr", lambda *a, **kw: None)
 
 
+@pytest.mark.parametrize(
+    ("encoding", "heading"),
+    [
+        ("utf-8", "▗▟████▙▖\r\n██ ██ ██  owa-piggy dashboard\r\n▝▜████▛▘\r\n"),
+        ("ascii", "(oo)  owa-piggy dashboard\r\n"),
+    ],
+)
+def test_dashboard_draws_terminal_mark(monkeypatch, encoding, heading):
+    from owa_piggy import profile_tui as tui
+
+    class Output(_TTYStringIO):
+        @property
+        def encoding(self):
+            return encoding
+
+    _stub_picker_environment(monkeypatch, profiles=[], default="", keys=["q"])
+    output = Output()
+    monkeypatch.setattr(sys, "stdout", output)
+    assert tui.run_dashboard() == 0
+    assert f"{tui.CLEAR_SCREEN}{heading}" in output.getvalue()
+
+
 def test_dashboard_space_toggles_profile(monkeypatch):
     """Pressing space on a highlighted profile calls disable_profile when
     it is currently enabled, then enable_profile when it is not - the

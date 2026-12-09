@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img">
+  <title>owa-piggy macOS launcher</title>
+  <rect x="96" y="96" width="832" height="832" rx="184" fill="#171717"/>
+  <path fill="#f8f7f3" transform="translate(128 128) scale(48)" shape-rendering="crispEdges" d="M5 3h6v1h-6zM3 4h10v1h-10zM2 5h12v1h-12zM1 6h3v1h-3zM6 6h4v1h-4zM12 6h3v1h-3zM1 7h3v1h-3zM6 7h4v1h-4zM12 7h3v1h-3zM1 8h3v1h-3zM6 8h4v1h-4zM12 8h3v1h-3zM1 9h3v1h-3zM6 9h4v1h-4zM12 9h3v1h-3zM2 10h12v1h-12zM3 11h10v1h-10zM5 12h6v1h-6z"/>
+</svg>

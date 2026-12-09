@@ -1,4 +1,9 @@
-# owa-piggy
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/damsleth/owa-piggy/main/brand/owa-piggy-reverse.png">
+    <img src="https://raw.githubusercontent.com/damsleth/owa-piggy/main/brand/owa-piggy.png" alt="owa-piggy" width="292" height="64">
+  </picture>
+</h1>
 
 [![PyPI](https://img.shields.io/pypi/v/owa-piggy.svg)](https://pypi.org/project/owa-piggy/)
 [![GitHub release](https://img.shields.io/github/v/release/damsleth/owa-piggy.svg)](https://github.com/damsleth/owa-piggy/releases)
@@ -15,6 +20,8 @@ terminal. No app registration, no tenant admin ask, no client secrets.
 separate package, separate token store, never imported. `owa-piggy` stays the
 only thing that ever touches your refresh tokens, and follows a consistent CLI
 contract (output classes, exit codes - documented in `owa_piggy/conventions.py`).
+
+[Logo and brand assets](https://github.com/damsleth/owa-piggy/tree/main/brand)
 
 ## Install
 

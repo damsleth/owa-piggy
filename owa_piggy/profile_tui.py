@@ -74,6 +74,8 @@ CYAN = "\x1b[36m"
 RESET = "\x1b[0m"
 REVERSE = "\x1b[7m"
 
+_DASHBOARD_TITLE = "▗▟████▙▖\r\n██ ██ ██  owa-piggy dashboard\r\n▝▜████▛▘\r\n"
+
 # Suggested audiences shown in the new-profile prompt. This is a
 # usability hint, not a constraint - any KNOWN_AUDIENCES short name or
 # https URL is accepted by resolve_audience.
@@ -903,6 +905,12 @@ def run_dashboard(
             audience=audience, scope=scope, sharepoint_tenant=sharepoint_tenant
         )
 
+    title = _DASHBOARD_TITLE
+    try:
+        title.encode(sys.stdout.encoding or "ascii")
+    except UnicodeEncodeError:
+        title = "(oo)  owa-piggy dashboard\r\n"
+
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
     state = PickerState(fd, old)
@@ -952,7 +960,7 @@ def run_dashboard(
         launchd_state = {alias: alias in scheduled for alias in profiles}
         width = max((len(a) for a in profiles), default=0)
         sys.stdout.write(CLEAR_SCREEN)
-        sys.stdout.write("owa-piggy dashboard\r\n")
+        sys.stdout.write(title)
         if state.col == 0:
             sys.stdout.write(
                 f"  {DIM}"

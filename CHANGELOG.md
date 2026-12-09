@@ -22,6 +22,10 @@ Releases before v0.12.0 are recorded only in the annotated git tags
   `OWA_PUSH_CF_URL` + `OWA_PUSH_CF_TOKEN`). It never prints a token and never
   refreshes or reseeds. A remote runner runs with `OWA_AUTO_RESEED=0`.
 
+### Changed
+
+- The README, interactive dashboard, and macOS launcher use the new pixel snout identity.
+
 ## [1.8.3] - 2026-12-04
 
 ### Added
