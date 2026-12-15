@@ -3,7 +3,7 @@ _owa_piggy() {
   local cur prev cmd
   cur="${COMP_WORDS[COMP_CWORD]}"
   cmd="${COMP_WORDS[1]}"
-  local commands="token status debug decode remaining setup reseed storage-state creds mode push edge tui audiences install-owa-tools version clients profiles"
+  local commands="token status debug decode remaining setup reseed storage-state creds mode push serve edge tui audiences install-owa-tools version clients profiles"
   local globals="-h --help --version -v"
   if [ "$COMP_CWORD" -eq 1 ]; then
     COMPREPLY=( $(compgen -W "$commands $globals" -- "$cur") )
@@ -21,6 +21,7 @@ _owa_piggy() {
     creds) COMPREPLY=( $(compgen -W "-h --help --profile --op-item --clear" -- "$cur") ) ;;
     mode) COMPREPLY=( $(compgen -W "-h --help --profile" -- "$cur") ) ;;
     push) COMPREPLY=( $(compgen -W "-h --help --profile --all --dry-run" -- "$cur") ) ;;
+    serve) COMPREPLY=( $(compgen -W "-h --help --bind --port --profiles" -- "$cur") ) ;;
     edge) COMPREPLY=( $(compgen -W "-h --help --profile" -- "$cur") ) ;;
     tui) COMPREPLY=( $(compgen -W "-h --help --profile --no-cache --audience --scope --sharepoint-tenant" -- "$cur") ) ;;
     audiences) COMPREPLY=( $(compgen -W "-h --help" -- "$cur") ) ;;

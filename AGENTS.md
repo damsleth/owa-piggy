@@ -57,6 +57,9 @@ owa_piggy/
                      # scope resolve, RT shape check, rotated-RT persist
   setup.py           # interactive_setup(alias), read_input (raw-tty paste safety)
   scripts.py         # find_packaged_script + per-script wrappers (reseed, setup-refresh)
+  serve.py           # opt-in tailnet hub (`owa-piggy serve`): HTTP -> child `token --json`,
+                     # bearer secret, OWA_SERVE_PROFILES allowlist; never returns a refresh token
+  remote.py          # client side of the hub: OWA_REMOTE makes token/profiles ask it
   launchd.py         # SHARED_LABEL + shared_plist_path, is_scheduled,
                      # schedule/unschedule (single shared agent)
   reseed.py          # do_reseed(alias), do_reseed_all, do_reseed_scheduled
@@ -269,7 +272,11 @@ switched-off profile starts popping browser windows again.
 - Don't register an Azure AD app to "clean this up". That is the
   whole point of the tool not existing.
 - Don't add telemetry, crash reporting, update checks, or any network
-  call beyond the one to `login.microsoftonline.com`.
+  call beyond the one to `login.microsoftonline.com`. The opt-in
+  exceptions are `push` and the tailnet hub (`serve.py` / `remote.py`);
+  both are off until the user sets them up. Don't widen what the hub
+  returns (no refresh tokens, no PIM, no unserved profiles) and keep new
+  commands out of `remote.COMMANDS` unless they work without local profiles.
 - Don't package this for other users. It is a personal hack. If the
   user asks about multi-user deployment, point them at `SECURITY.md`.
 - Don't silently widen scopes or change the default audience.

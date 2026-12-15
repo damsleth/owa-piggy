@@ -126,6 +126,7 @@ Bare `owa-piggy` is shorthand for `owa-piggy token` - the access token goes to s
 | `reseed`                 | fetch a fresh refresh token headlessly from the Edge sidecar           |
 | `mode`                   | show or set a profile's `OWA_MODE` (`client` default, `vps`, `cf`, `vps,cf`): where its token may be copied |
 | `push`                   | copy the token of profiles whose mode is not `client` to their remote runners (`--profile`, `--all`, `--dry-run`) |
+| `serve`                  | run the tailnet hub: hand access tokens to your other devices (`--bind`, `--port`, `--profiles`); see "Tailnet hub" |
 | `storage-state`          | export sidecar cookies as Playwright storageState JSON                |
 | `decode`                 | print JWT header and payload of the current access token              |
 | `remaining`              | print minutes remaining on the current access token                   |
@@ -377,6 +378,69 @@ disabled (`owa-piggy profiles` toggles it). Each push replaces the remote copy,
 including a token the runner has rotated since; the token from this machine
 still refreshes.
 
+## Tailnet hub (opt-in)
+
+One always-on host can hand access tokens to your other devices over your
+tailnet, so those devices hold no refresh token. The host (the "hub") is a
+remote runner as described above: it gets its profiles from `push` and never
+opens a browser.
+
+On the hub:
+
+```sh
+export OWA_SERVE_TOKEN="$(openssl rand -hex 32)"   # the shared secret; keep it
+export OWA_SERVE_PROFILES=work,home                # nothing is served unless named
+owa-piggy serve --bind "$(tailscale ip -4)"        # port 8377; --port changes it
+```
+
+`serve` refuses to start without a secret of at least 32 characters, without
+a profile list, or on every interface (`0.0.0.0`). The default bind is
+`127.0.0.1`. To keep it running, use a service unit, for example
+`~/.config/systemd/user/owa-piggy-hub.service`:
+
+```ini
+[Unit]
+Description=owa-piggy tailnet hub
+After=tailscaled.service
+
+[Service]
+EnvironmentFile=%h/.config/owa-piggy/hub.env
+ExecStart=%h/.local/bin/owa-piggy serve
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+`hub.env` (mode `0600`) holds `OWA_SERVE_TOKEN`, `OWA_SERVE_PROFILES` and
+`OWA_SERVE_BIND`.
+
+On each client device, install `owa-piggy` and set two variables:
+
+```sh
+export OWA_REMOTE=http://hub.example.ts.net:8377
+export OWA_REMOTE_TOKEN=<the hub's OWA_SERVE_TOKEN>
+```
+
+`owa-piggy token`, `decode`, `remaining` and `profiles` (list only) then ask
+the hub. owa-tools and owa-tui need no change: they call `owa-piggy token
+--json` and `owa-piggy profiles --json`. Commands that need local profiles
+(`setup`, `reseed`, `status`, `clients`, ...) are refused while `OWA_REMOTE` is
+set.
+
+Limits:
+
+- The hub never reseeds for a remote request. When a refresh token has
+  expired the client gets the AAD error and the hub's exit code, and it stays
+  that way until the laptop reseeds and pushes.
+- PIM tokens are never served.
+- `--no-cache` and `--sharepoint-tenant` are not sent to the hub.
+- A profile's Edge sidecar cannot be driven from a client: `edge_dir` is empty
+  in `profiles --json`, so `owa-swodp` works only on the machine with the
+  sidecar.
+- The traffic is plain HTTP inside the tailnet's encryption. Do not expose the
+  port outside the tailnet. See SECURITY.md.
+
 ## Diagnostics
 
 ```sh
@@ -451,6 +515,8 @@ Writes are atomic (temp file + fsync + rename) so a crash mid-rotation cannot co
 - `OWA_MODE` - per-profile, set with `owa-piggy mode`: `client` (default), `vps`, `cf` or `vps,cf`. Only `push` reads it. See "Remote runners".
 - `OWA_PUSH_VPS`, `OWA_PUSH_CF_URL`, `OWA_PUSH_CF_TOKEN` - environment for `push`: the rsync destination for `vps`, and the krok URL and ingest bearer for `cf`. `OWA_PUSH_CF_ALIAS` (a profile setting) names the krok account when it differs from the profile name.
 - `OWA_AUTO_RESEED=0` - make `owa-piggy token` fail at once on an expired refresh token instead of reseeding through Edge (for remote runners).
+- `OWA_SERVE_TOKEN`, `OWA_SERVE_PROFILES`, `OWA_SERVE_BIND`, `OWA_SERVE_PORT` - environment for `serve` on the hub: the shared secret (32+ characters), the comma-separated profiles it serves, and the listen address (default `127.0.0.1`) and port (default `8377`). See "Tailnet hub".
+- `OWA_REMOTE`, `OWA_REMOTE_TOKEN` - on a client device: the hub's URL and secret. Setting `OWA_REMOTE` puts `owa-piggy` in remote mode.
 - `OWA_SHAREPOINT_TENANT` - SharePoint tenant name (the `.onmicrosoft.com` prefix, e.g. `contoso365`) used to fill the `{tenant}` placeholder for the `sharepoint` / `sharepoint-admin` audiences. Auto-derived and persisted on first use; `--sharepoint-tenant` overrides it. See [SharePoint](#sharepoint-tenant-admin).
 - `OWA_PROFILE` - select the active profile, overriding `OWA_DEFAULT_PROFILE`. Equivalent to `--profile <alias>`.
 - `OWA_AUTH_MODE` - stamped on the profile config by `setup` (`scrape` for legacy MSAL paste flow, `capture` for the network-capture flow used by encrypted-MSAL / Okta-federated tenants). `reseed` branches on this to pick the right mechanism.

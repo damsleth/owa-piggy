@@ -16,7 +16,8 @@ holds for OWA - at `login.microsoftonline.com`. It reads that
 refresh token out of the user's MSAL cache, calls AAD with the
 `Origin: https://outlook.cloud.microsoft` header that an OWA tab
 would send, and prints back the access token. No app registration,
-no client secret, no server component.
+no client secret, no server component (unless you opt in to the
+tailnet hub, below).
 
 ## Why this works today
 
@@ -123,6 +124,33 @@ is not.
 
 There is no support, no SLA, and no promise this keeps working past
 today. Treat the tool like your own shell alias, not like software.
+
+## Tailnet hub (`owa-piggy serve`)
+
+Off unless you run it. `serve` is the one server component in this tool: it
+answers HTTP requests for access tokens from your own other devices. It is
+still one user; it is not a way to share tokens with other people.
+
+- **What a caller gets.** An access token for any profile named in
+  `OWA_SERVE_PROFILES`, for any audience or scope that profile's refresh
+  tokens can mint (bound clients such as Teams or Azure DevOps included), and
+  the list of served profiles. Never a refresh token: the hub strips it from
+  every response. PIM tokens are refused.
+- **What stops other callers.** Only the shared secret (`OWA_SERVE_TOKEN`).
+  Other nodes on a tailnet are not trusted. A leaked secret is worth as much
+  as every served profile's access tokens for as long as it stays valid. To
+  rotate it: set a new `OWA_SERVE_TOKEN`, restart `serve`, update
+  `OWA_REMOTE_TOKEN` on each client.
+- **Transport.** Plain HTTP. The secret and the tokens are protected by the
+  tailnet's encryption and by nothing else, so bind the tailnet address
+  (`serve` refuses `0.0.0.0`) and keep the port off any public interface.
+- **No browser.** A remote request runs with `OWA_AUTO_RESEED=0`. It cannot
+  start a sign-in or a reseed on the hub.
+- **Logs.** One line per request on stderr: time, peer address, path,
+  profile, audience, status. No token, no secret.
+- **Not built in.** No rate limit, no lockout after wrong secrets, no
+  per-device secrets, no caller identity check. Add a tailnet ACL that lets
+  only your own devices reach the port.
 
 ## Reporting issues
 

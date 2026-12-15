@@ -24,7 +24,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from . import __version__, clients
+from . import __version__, clients, remote
 from . import schema as schema_mod
 from .cache import (
     clear_cache,
@@ -59,6 +59,7 @@ from .scopes import (
     resolve_audience,
     templated_audience_name,
 )
+from .serve import DEFAULT_PORT, serve
 from .setup import companion_install_cmd, offer_companions
 from .sharepoint import derive_sharepoint_tenant
 from .signin import PASSWORD_KEY, TOTP_KEY, credentials, parse_otpauth
@@ -431,6 +432,31 @@ def _build_parser() -> argparse.ArgumentParser:
         "--dry-run", action="store_true", help="show profile, target and sizes; send nothing"
     )
 
+    p_serve = sub.add_parser(
+        "serve",
+        help="run the tailnet hub: hand access tokens to devices that set OWA_REMOTE",
+    )
+    p_serve.add_argument(
+        "--bind",
+        metavar="<address>",
+        default=None,
+        help="address to listen on, e.g. this host's tailnet address "
+        "(default: OWA_SERVE_BIND, else 127.0.0.1)",
+    )
+    p_serve.add_argument(
+        "--port",
+        metavar="<port>",
+        type=int,
+        default=None,
+        help=f"port to listen on (default: OWA_SERVE_PORT, else {DEFAULT_PORT})",
+    )
+    p_serve.add_argument(
+        "--profiles",
+        metavar="<alias,alias>",
+        default=None,
+        help="profiles to serve (default: OWA_SERVE_PROFILES); nothing is served unless named",
+    )
+
     p_edge = sub.add_parser(
         "edge", help="open a normal Edge window using a profile's sidecar session"
     )
@@ -643,6 +669,26 @@ def _mint_and_emit(args: argparse.Namespace, *, mode: str) -> int:
             mode = "json"
         elif getattr(args, "env", False):
             mode = "env"
+
+    if remote.base_url():
+        # Remote mode: the hub mints. --no-cache and --sharepoint-tenant are
+        # not sent; the hub's cache and its own tenant lookup apply.
+        rc, result = remote.fetch(
+            "/v1/token",
+            {
+                "audience": args.audience,
+                "scope": args.scope,
+                "profile": args.profile or os.environ.get("OWA_PROFILE", "").strip(),
+            },
+            timeout=remote.TOKEN_TIMEOUT,
+        )
+        if rc:
+            return rc
+        access = result.get("access_token") if isinstance(result, dict) else None
+        if not access:
+            print("ERROR: owa-piggy hub returned no access_token", file=sys.stderr)
+            return 1
+        return _emit(access, mode, full_response=result)
 
     alias, rc = _resolve_and_activate(args)
     if rc:
@@ -1031,6 +1077,24 @@ def _cmd_push(args: argparse.Namespace) -> int:
             return rc
         profiles = [alias]
     return push_profiles(profiles, dry_run=args.dry_run, explicit=not args.all_profiles)
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    env = os.environ
+    names = args.profiles if args.profiles is not None else env.get("OWA_SERVE_PROFILES", "")
+    try:
+        port = (
+            args.port if args.port is not None else int(env.get("OWA_SERVE_PORT") or DEFAULT_PORT)
+        )
+    except ValueError:
+        print("ERROR: OWA_SERVE_PORT is not a number", file=sys.stderr)
+        return 1
+    return serve(
+        args.bind or env.get("OWA_SERVE_BIND", "").strip() or "127.0.0.1",
+        port,
+        env.get("OWA_SERVE_TOKEN", "").strip(),
+        [a.strip() for a in names.split(",") if a.strip()],
+    )
 
 
 def _act(t0: float, **fields: Any) -> None:
@@ -1500,6 +1564,23 @@ def _cmd_profiles(args: argparse.Namespace) -> int:
     # flag doesn't clobber the parent `--json`; OR them here so both
     # spellings work: `profiles --json list` and `profiles list --json`.
     as_json = bool(getattr(args, "json", False) or getattr(args, "profiles_list_json", False))
+    if remote.base_url():
+        if sub not in (None, "list"):
+            print(
+                f"ERROR: `profiles {sub}` changes local profiles; this device is in "
+                "remote mode (OWA_REMOTE). Manage profiles on the hub.",
+                file=sys.stderr,
+            )
+            return 1
+        rc, report = remote.fetch("/v1/profiles", {}, timeout=remote.PROFILES_TIMEOUT)
+        if rc:
+            return rc
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            for row in report.get("profiles", []):
+                print(row.get("alias", ""))
+        return 0
     if sub == "new":
         # Thin alias for `setup --profile <alias>`. We synthesize the
         # shape `_cmd_setup` expects (args.profile, args.email, args.json)
@@ -1778,6 +1859,7 @@ _DISPATCH: dict[str, Callable[[argparse.Namespace], int]] = {
     "creds": _cmd_creds,
     "mode": _cmd_mode,
     "push": _cmd_push,
+    "serve": _cmd_serve,
     "edge": _cmd_edge,
     "tui": _cmd_tui,
     "audiences": _cmd_audiences,
@@ -1786,6 +1868,12 @@ _DISPATCH: dict[str, Callable[[argparse.Namespace], int]] = {
     "clients": _cmd_clients,
     "install-owa-tools": _cmd_install_owa_tools,
 }
+
+
+_REMOTE_REFUSAL = (
+    "ERROR: {what} needs local profiles, but this device is in remote mode (OWA_REMOTE): "
+    "it gets tokens from the hub. Unset OWA_REMOTE to use local profiles."
+)
 
 
 def _dispatch(raw: list[str]) -> int:
@@ -1798,6 +1886,9 @@ def _dispatch(raw: list[str]) -> int:
     handler = _DISPATCH.get(command)
     if handler is None:
         parser.print_help()
+        return 1
+    if remote.base_url() and command not in remote.COMMANDS:
+        print(_REMOTE_REFUSAL.format(what=f"`{command}`"), file=sys.stderr)
         return 1
     if command != "setup":  # setup offers once it has signed in
         offer_companions(once=True)
@@ -1901,6 +1992,9 @@ def main() -> int:
     # argparse so it composes with --json without touching the
     # subcommand surface.
     if "--doctor" in raw:
+        if remote.base_url():
+            print(_REMOTE_REFUSAL.format(what="`--doctor`"), file=sys.stderr)
+            return 1
         from owa_piggy.doctor import emit_doctor
 
         as_json = "--json" in raw

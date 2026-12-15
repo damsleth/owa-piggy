@@ -22,6 +22,16 @@ Releases before v0.12.0 are recorded only in the annotated git tags
   `OWA_PUSH_CF_URL` + `OWA_PUSH_CF_TOKEN`). It never prints a token and never
   refreshes or reseeds. A remote runner runs with `OWA_AUTO_RESEED=0`.
 
+- `owa-piggy serve` runs an opt-in tailnet hub: other devices get access tokens
+  from one host over HTTP instead of holding refresh tokens. It needs a shared
+  secret (`OWA_SERVE_TOKEN`, 32+ characters) and a profile list
+  (`OWA_SERVE_PROFILES`); it serves nothing by default, never returns a refresh
+  token, never serves PIM, never reseeds for a remote request, and refuses to
+  listen on every interface.
+- Remote mode: with `OWA_REMOTE` and `OWA_REMOTE_TOKEN` set, `token`, `decode`,
+  `remaining` and `profiles` (list only) ask the hub; commands that need local
+  profiles are refused. owa-tools and owa-tui work unchanged on such a device.
+
 ### Changed
 
 - The README, interactive dashboard, and macOS launcher use the new pixel snout identity.
