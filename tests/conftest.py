@@ -40,6 +40,9 @@ def _never_touch_real_config(tmp_path, monkeypatch):
     mutating live credentials. Redirect the tree for every test; tests that
     ask for `tmp_config` still get their own path, applied after this one.
     """
+    # A developer machine in remote mode would send every test to its real hub.
+    monkeypatch.delenv("OWA_REMOTE", raising=False)
+    monkeypatch.delenv("OWA_REMOTE_TOKEN", raising=False)
     sandbox = tmp_path / "owa-piggy-guard"
     from owa_piggy import config as config_mod
     from owa_piggy import setup as setup_mod

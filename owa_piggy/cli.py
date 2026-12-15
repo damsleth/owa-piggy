@@ -59,7 +59,6 @@ from .scopes import (
     resolve_audience,
     templated_audience_name,
 )
-from .serve import DEFAULT_PORT, serve
 from .setup import companion_install_cmd, offer_companions
 from .sharepoint import derive_sharepoint_tenant
 from .signin import PASSWORD_KEY, TOTP_KEY, credentials, parse_otpauth
@@ -448,7 +447,7 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="<port>",
         type=int,
         default=None,
-        help=f"port to listen on (default: OWA_SERVE_PORT, else {DEFAULT_PORT})",
+        help="port to listen on (default: OWA_SERVE_PORT, else 8377)",
     )
     p_serve.add_argument(
         "--profiles",
@@ -1080,6 +1079,9 @@ def _cmd_push(args: argparse.Namespace) -> int:
 
 
 def _cmd_serve(args: argparse.Namespace) -> int:
+    # Imported here: http.server is not worth loading on every `token` call.
+    from .serve import DEFAULT_PORT, serve
+
     env = os.environ
     names = args.profiles if args.profiles is not None else env.get("OWA_SERVE_PROFILES", "")
     try:

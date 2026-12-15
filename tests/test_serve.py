@@ -43,8 +43,6 @@ def hub(tmp_config, monkeypatch, clean_env):
         return 0, json.dumps({**body, "scope": scope or "graph", "expires_in": 3600}), ""
 
     monkeypatch.setattr(serve_mod, "run_token", fake_run_token)
-    for key in ("OWA_REMOTE", "OWA_REMOTE_TOKEN"):
-        monkeypatch.delenv(key, raising=False)
     server = serve_mod.make_server("127.0.0.1", 0, SECRET, ["work", "ptr"])
     threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
     yield f"http://127.0.0.1:{server.server_address[1]}", calls
@@ -147,8 +145,7 @@ def test_hub_refuses_to_start(bind, secret, served):
 
 
 def test_serve_command_fails_without_secret(tmp_config, clean_env, monkeypatch, capsys):
-    for key in ("OWA_SERVE_TOKEN", "OWA_REMOTE"):
-        monkeypatch.delenv(key, raising=False)
+    monkeypatch.delenv("OWA_SERVE_TOKEN", raising=False)
     monkeypatch.setattr("sys.argv", ["owa-piggy", "serve", "--profiles", "work"])
     assert cli_mod.main() == 1
     assert "OWA_SERVE_TOKEN" in capsys.readouterr().err
@@ -168,6 +165,10 @@ def test_remote_token_json_matches_consumer_contract(hub, monkeypatch, capsys):
 
 def test_remote_raw_and_env_modes(hub, monkeypatch, capsys):
     url, _ = hub
+    # The hub is reached directly even when a proxy is configured.
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:1")
+    monkeypatch.delenv("no_proxy", raising=False)
+    monkeypatch.delenv("NO_PROXY", raising=False)
     assert run_cli(monkeypatch, capsys, url, "--profile", "work")[1] == AT + "\n"
     out = run_cli(monkeypatch, capsys, url, "token", "--profile", "work", "--env")[1]
     assert out == f"ACCESS_TOKEN={AT}\nEXPIRES_IN=3600\n"

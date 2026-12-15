@@ -30,6 +30,11 @@ PROFILES_TIMEOUT = 4
 # ponytail: no access-token cache here, the hub's cache answers repeats.
 # Add one if the round trip per call is measured as slow.
 
+# The hub is reached directly, never through http_proxy or the system proxy:
+# a proxy would see the secret and the tokens in clear, and cannot route to a
+# tailnet address anyway.
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
 
 def base_url() -> str:
     return os.environ.get("OWA_REMOTE", "").strip().rstrip("/")
@@ -51,7 +56,7 @@ def fetch(path: str, params: dict[str, str | None], *, timeout: float) -> tuple[
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _DIRECT.open(req, timeout=timeout) as resp:
             return 0, json.load(resp)
     except urllib.error.HTTPError as e:
         try:
