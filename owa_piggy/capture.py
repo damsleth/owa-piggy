@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import base64
 import contextlib
-import fcntl
 import json
 import os
 import shutil
@@ -229,6 +228,8 @@ def _acquire_edge_lock(edge_dir: Path) -> int:
     gap = _LAST_RELEASE + _EDGE_LOCK_HANDOFF - time.monotonic()
     if gap > 0:
         time.sleep(gap)
+    import fcntl  # not at module top: absent on Windows (remote-mode clients)
+
     fd = os.open(edge_dir / ".owa-lock", os.O_CREAT | os.O_RDWR, 0o600)
     deadline = time.monotonic() + _EDGE_LOCK_WAIT
     waited = False

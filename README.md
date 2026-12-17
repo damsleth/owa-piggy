@@ -428,6 +428,9 @@ the hub. owa-tools and owa-tui need no change: they call `owa-piggy token
 (`setup`, `reseed`, `status`, `clients`, ...) are refused while `OWA_REMOTE` is
 set.
 
+A Windows device works as a client in remote mode only (`pip install` from
+this repository); local profiles, setup and reseed need macOS or Linux.
+
 Limits:
 
 - The hub never reseeds for a remote request. When a refresh token has

@@ -31,6 +31,7 @@ Releases before v0.12.0 are recorded only in the annotated git tags
 - Remote mode: with `OWA_REMOTE` and `OWA_REMOTE_TOKEN` set, `token`, `decode`,
   `remaining` and `profiles` (list only) ask the hub; commands that need local
   profiles are refused. owa-tools and owa-tui work unchanged on such a device.
+  The package now imports on Windows, for remote mode only.
 
 ### Changed
 

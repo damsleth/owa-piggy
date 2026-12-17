@@ -40,7 +40,6 @@ redirects the cache without any other plumbing.
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import json
 import os
 import re
@@ -591,6 +590,11 @@ def _locked(path: Path) -> Iterator[None]:
     """Exclusive flock on `<profile dir>/.config.lock` for one
     read-modify-write. Separate from the Edge `.owa-lock`: a token rotation
     must never queue behind a 45s sidecar capture."""
+    # Imported here, not at module top: fcntl does not exist on Windows, and a
+    # Windows device in remote mode (OWA_REMOTE) imports this module but never
+    # writes a profile.
+    import fcntl
+
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd = os.open(path.parent / LOCK_FILENAME, os.O_RDWR | os.O_CREAT, 0o600)
     try:
