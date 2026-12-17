@@ -407,6 +407,9 @@ After=tailscaled.service
 EnvironmentFile=%h/.config/owa-piggy/hub.env
 ExecStart=%h/.local/bin/owa-piggy serve
 Restart=on-failure
+RestartSec=10
+# owa-piggy exits 143 on SIGTERM; without this a stop is logged as a failure.
+SuccessExitStatus=143
 
 [Install]
 WantedBy=default.target
