@@ -10,6 +10,8 @@ Releases before v0.12.0 are recorded only in the annotated git tags
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-17
+
 ### Added
 
 - `owa-piggy mode [--profile <alias>] [client|vps|cf|vps,cf]` shows or sets a
